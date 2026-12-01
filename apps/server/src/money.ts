@@ -147,7 +147,7 @@ export const sum = <T>(arr: T[], f: (x: T) => number) => round2(arr.reduce((s, x
 
 export function deleteAttachments(ownerType: string, ownerId: number) {
   for (const a of all('SELECT stored_name FROM attachments WHERE owner_type=? AND owner_id=?', ownerType, ownerId)) {
-    fs.rm(path.join(UPLOADS, a.stored_name), { force: true }, () => {});
+    fs.rmSync(path.join(UPLOADS, a.stored_name), { force: true });
   }
   run('DELETE FROM attachments WHERE owner_type=? AND owner_id=?', ownerType, ownerId);
 }

@@ -9,6 +9,9 @@ import RestoreRounded from '@mui/icons-material/RestoreRounded';
 import DesignServicesRounded from '@mui/icons-material/DesignServicesRounded';
 import { Link as RouterLink } from 'react-router-dom';
 import ImageRounded from '@mui/icons-material/ImageRounded';
+import FactCheckRounded from '@mui/icons-material/FactCheckRounded';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
+import ErrorRounded from '@mui/icons-material/ErrorRounded';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
@@ -85,6 +88,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
       </Section>
       <Box><Button type="submit" size="large" variant="contained" startIcon={<CheckRounded />} disabled={save.isPending}>{t('saveChanges')}</Button></Box>
       <BackupsSection />
+      <DataCheckSection />
     </Box>
   );
 }
@@ -171,6 +175,43 @@ function BackupsSection() {
           <Button variant="contained" color="warning" startIcon={<RestoreRounded />} onClick={doRestore} disabled={busy}>{t('restore')}</Button>
         </DialogActions>
       </Dialog>
+    </Section>
+  );
+}
+
+type Check = { key: string; ok: boolean; problems: number; samples: string[] };
+
+/** Runs the server's data check and shows each rule with a tick or the problems found. */
+function DataCheckSection() {
+  const { t } = useTranslation();
+  const [res, setRes] = useState<Check[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { setRes(await api<Check[]>('/integrity')); } finally { setBusy(false); }
+  };
+  const bad = res?.filter(r => !r.ok) || [];
+  return (
+    <Section icon={<FactCheckRounded />} title={t('checkData')}>
+      <Typography color="text.secondary">{t('checkDataHelp')}</Typography>
+      <Box><Button variant="outlined" startIcon={<FactCheckRounded />} onClick={run} disabled={busy}>{t('checkData')}</Button></Box>
+      {res && (bad.length
+        ? <Alert severity="warning">{t('checkProblems', { n: bad.reduce((s, b) => s + b.problems, 0) })}</Alert>
+        : <Alert severity="success">{t('checkAllGood', { n: res.length })}</Alert>)}
+      {res && (
+        <Box sx={{ display: 'grid', gap: 0.75 }}>
+          {res.map(r => (
+            <Box key={r.key}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                {r.ok ? <CheckCircleRounded fontSize="small" color="success" /> : <ErrorRounded fontSize="small" color="warning" />}
+                <Typography fontSize={14.5}>{t('ck_' + r.key, { defaultValue: r.key })}</Typography>
+                {!r.ok && <Chip size="small" color="warning" label={r.problems} />}
+              </Stack>
+              {r.samples.map((x, i) => <Typography key={i} variant="body2" color="text.secondary" sx={{ pl: 3.5 }}>• {x}</Typography>)}
+            </Box>
+          ))}
+        </Box>
+      )}
     </Section>
   );
 }

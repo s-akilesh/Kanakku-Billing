@@ -140,5 +140,14 @@ export const en = {
   billsSub: 'Sale bills to buyers', purchasesSub: 'Purchase bills from farmers', billedTotal: 'Billed', purchasedTotal: 'Purchased', countOf: '{{n}} bills',
   peopleSub: 'Farmers, buyers, drivers, lenders', entriesSub: 'Every rupee in and out', peopleCount: '{{n}} people',
   toPaySub: 'Farmer bills still to pay', loadsSub: 'Each load of goods from farm to buyer', booksSub: 'Cash box and bank, day by day', itemsCount: '{{n}} items', oldestLate: 'Oldest late',
+  checkData: 'Check data', checkDataHelp: 'Checks that every payment, bill, purchase, loan and file is linked to something real and that totals add up. Safe to run any time.',
+  checkAllGood: 'All {{n}} checks passed — your data is consistent.', checkProblems: '{{n}} problems found. Ask for help before changing these records.',
+  ck_entry_party: 'Money entries point to a real person', ck_entry_load: 'Money entries point to a real load', ck_entry_needs_party: 'Money given / received has a person',
+  ck_receipt_against_advance: 'Receipts match the right advance', ck_receipt_against_bill: 'Receipts match the right bill', ck_payment_against_purchase: 'Farmer payments match the right purchase',
+  ck_adjustment_link: 'Advance adjustments match a purchase', ck_bill_party_load: 'Bills point to a real buyer and load', ck_purchase_party_load: 'Purchases point to a real farmer and load',
+  ck_loan_links: 'Loans, repayments and load shares are linked', ck_load_updates: 'Load updates belong to a load', ck_attachment_owner: 'Files belong to a record',
+  ck_attachment_file: 'Every file exists on disk', ck_bill_totals: 'Bill totals add up', ck_purchase_totals: 'Purchase totals add up', ck_bill_overcollected: 'No bill collected more than its total',
+  ck_purchase_overpaid: 'No purchase paid more than its total', ck_loan_allocation: 'Loan shares are not more than the loan', ck_amounts_positive: 'All amounts are above zero',
+  ck_dates_valid: 'All dates are valid', ck_unique_numbers: 'Bill, purchase, load and loan numbers are unique',
 };
 export type Dict = typeof en;

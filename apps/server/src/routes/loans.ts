@@ -74,8 +74,9 @@ export default async function loans(app: FastifyInstance) {
 
   app.delete<Id>('/api/loans/:id', req => tx(() => {
     const id = Number(req.params.id);
+    // Repayments are part of the cash / bank book, so they must be removed one by one first.
+    if (get('SELECT COUNT(*) AS n FROM loan_payments WHERE loan_id=?', id).n) throw bad('This loan has repayments. Delete those first.');
     run('DELETE FROM loan_loads WHERE loan_id=?', id);
-    run('DELETE FROM loan_payments WHERE loan_id=?', id);
     deleteAttachments('loan', id);
     run('DELETE FROM loans WHERE id=?', id);
     return { ok: true };

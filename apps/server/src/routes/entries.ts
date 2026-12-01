@@ -19,10 +19,21 @@ function entryFields(body: unknown, forceType?: string) {
     const ok = e.type === 'received' ? k === 'entry' || k === 'bill' : e.type === 'given' && k === 'purchase';
     if (ok && isInt(i)) { against_type = k; against_id = Number(i); }
   }
+  // The thing being paid must exist and belong to the same person.
   if (against_type === 'purchase') {
     const p = get('SELECT party_id FROM purchases WHERE id=?', against_id);
     if (!p) throw bad('Purchase bill not found');
     if (p.party_id !== e.party_id) throw bad('That purchase bill belongs to another person');
+  }
+  if (against_type === 'bill') {
+    const b = get('SELECT party_id FROM bills WHERE id=?', against_id);
+    if (!b) throw bad('Bill not found');
+    if (b.party_id !== e.party_id) throw bad('That bill belongs to another person');
+  }
+  if (against_type === 'entry') {
+    const g = get(`SELECT party_id FROM entries WHERE id=? AND type='given' AND returnable=1`, against_id);
+    if (!g) throw bad('That advance / loan was not found');
+    if (g.party_id !== e.party_id) throw bad('That advance belongs to another person');
   }
   const returnable = e.type === 'given' && e.returnable !== 0 && against_type !== 'purchase' ? 1 : 0;
   return {

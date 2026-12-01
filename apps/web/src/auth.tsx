@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -66,17 +66,22 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 /** Big number pad: easy to tap, no keyboard needed. Typing on a keyboard also works. */
-function PinPad({ value, onChange, onDone, disabled }: { value: string; onChange: (v: string) => void; onDone: () => void; disabled?: boolean }) {
+function PinPad({ value, onChange, onDone, disabled }: { value: string; onChange: (v: string) => void; onDone: (pin: string) => void; disabled?: boolean }) {
+  // Keep the latest PIN in a ref so fast typing (several keys before React re-renders) never drops digits.
+  const cur = useRef(value);
+  cur.current = value;
   useEffect(() => {
+    const set = (v: string) => { cur.current = v; onChange(v); };
     const key = (e: KeyboardEvent) => {
       if (disabled) return;
-      if (/^\d$/.test(e.key) && value.length < 6) onChange(value + e.key);
-      else if (e.key === 'Backspace') onChange(value.slice(0, -1));
-      else if (e.key === 'Enter' && value.length >= 4) onDone();
+      const v = cur.current;
+      if (/^\d$/.test(e.key) && v.length < 6) set(v + e.key);
+      else if (e.key === 'Backspace') set(v.slice(0, -1));
+      else if (e.key === 'Enter' && v.length >= 4) onDone(v);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [value, onChange, onDone, disabled]);
+  }, [onChange, onDone, disabled]);
   const press = (d: string) => value.length < 6 && onChange(value + d);
   return (
     <Box>
@@ -91,7 +96,7 @@ function PinPad({ value, onChange, onDone, disabled }: { value: string; onChange
         ))}
         <Grid size={4}><IconButton disabled={disabled} onClick={() => onChange(value.slice(0, -1))} sx={{ width: '100%', height: 60, borderRadius: 2.5 }}><BackspaceRounded /></IconButton></Grid>
         <Grid size={4}><Button fullWidth variant="outlined" disabled={disabled} onClick={() => press('0')} sx={{ height: 60, fontSize: 24, fontWeight: 700, borderColor: 'divider', color: 'text.primary' }}>0</Button></Grid>
-        <Grid size={4}><Button fullWidth variant="contained" disabled={disabled || value.length < 4} onClick={onDone} sx={{ height: 60, fontSize: 18 }}>OK</Button></Grid>
+        <Grid size={4}><Button fullWidth variant="contained" disabled={disabled || value.length < 4} onClick={() => onDone(value)} sx={{ height: 60, fontSize: 18 }}>OK</Button></Grid>
       </Grid>
     </Box>
   );
@@ -104,10 +109,10 @@ function LoginCard({ users }: { users: { id: number; name: string; role: string 
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
+  const submit = async (code = pin) => {
     if (!user || busy) return;
     setBusy(true); setError('');
-    try { await api('/auth/login', { method: 'POST', body: { user_id: user.id, pin } }); await qc.invalidateQueries({ queryKey: ['auth'] }); }
+    try { await api('/auth/login', { method: 'POST', body: { user_id: user.id, pin: code } }); await qc.invalidateQueries({ queryKey: ['auth'] }); }
     catch (e) { setError((e as Error).message); setPin(''); }
     finally { setBusy(false); }
   };

@@ -80,11 +80,11 @@ export default async function loads(app: FastifyInstance) {
 
   app.delete<Id>('/api/loads/:id', req => tx(() => {
     const id = Number(req.params.id);
-    run('UPDATE entries SET load_id=NULL WHERE load_id=?', id);
-    run('UPDATE bills SET load_id=NULL WHERE load_id=?', id);
-    run('UPDATE purchases SET load_id=NULL WHERE load_id=?', id);
+    // A load holds the trade's profit record: refuse while money records still point at it.
+    const used = get(`SELECT (SELECT COUNT(*) FROM entries WHERE load_id=?) + (SELECT COUNT(*) FROM bills WHERE load_id=?)
+      + (SELECT COUNT(*) FROM purchases WHERE load_id=?) + (SELECT COUNT(*) FROM loan_loads WHERE load_id=?) AS n`, id, id, id, id).n;
+    if (used) throw bad('This load has bills, purchases, money entries or loans. Delete those first.');
     run('UPDATE loans SET load_id=NULL WHERE load_id=?', id);
-    run('DELETE FROM loan_loads WHERE load_id=?', id);
     run('DELETE FROM load_updates WHERE load_id=?', id);
     deleteAttachments('load', id);
     run('DELETE FROM loads WHERE id=?', id);

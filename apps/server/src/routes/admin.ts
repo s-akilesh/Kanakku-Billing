@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { SearchHit } from '@kanakku/shared';
 import { all, bad, getSetting, notFound, setSetting } from '../db';
 import { BACKUP_NAME, backupNow, listBackups, restoreFrom } from '../backup';
+import { runIntegrity } from '../integrity';
 import { BACKUPS, UPLOADS } from '../paths';
 
 const MAX_RESTORE = 500 * 1024 * 1024;
@@ -70,6 +71,9 @@ export default async function admin(app: FastifyInstance) {
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[name.split('.').pop() as 'png'];
     return reply.header('Content-Type', type).header('Cache-Control', 'no-cache').send(fs.createReadStream(path.join(UPLOADS, name)));
   });
+
+  /** Data check: every link points at something real and stored totals add up. */
+  app.get('/api/integrity', () => runIntegrity());
 
   // ---------- Search across everything ----------
   app.get<{ Querystring: { q?: string } }>('/api/search', req => {

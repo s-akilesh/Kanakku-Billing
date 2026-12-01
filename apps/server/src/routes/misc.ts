@@ -98,7 +98,7 @@ export default async function misc(app: FastifyInstance) {
 
   app.delete<{ Params: { id: string } }>('/api/attachments/:id', req => {
     const a = get('SELECT * FROM attachments WHERE id=?', Number(req.params.id));
-    if (a) { fs.rm(path.join(UPLOADS, a.stored_name), { force: true }, () => {}); run('DELETE FROM attachments WHERE id=?', a.id); }
+    if (a) { fs.rmSync(path.join(UPLOADS, a.stored_name), { force: true }); run('DELETE FROM attachments WHERE id=?', a.id); }
     return { ok: true };
   });
 }
