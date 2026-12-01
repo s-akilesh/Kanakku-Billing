@@ -124,4 +124,5 @@ export const ta: Dict = {
   previewWith: 'முன்னோட்டம்', sampleData: 'மாதிரி', latestReal: 'சமீபத்திய உண்மை', testPrint: 'சோதனை அச்சு', copyName: '{{name}} நகல்',
   advancedHelp: 'கீழே உள்ள இட ஒதுக்கீடுகளுடன் HTML எழுதவும். மதிப்புகள் தானாக பாதுகாக்கப்படும்; ஸ்கிரிப்ட் இயங்காது. நகலெடுக்க இட ஒதுக்கீட்டை அழுத்தவும்.',
   unsaved: 'சேமிக்காத மாற்றங்கள்', printSlip: 'சீட்டு அச்சிடு', printReceipt: 'ரசீது அச்சிடு',
+  hideMenu: 'மெனுவை மறை', showMenu: 'மெனுவை காட்டு',
 };

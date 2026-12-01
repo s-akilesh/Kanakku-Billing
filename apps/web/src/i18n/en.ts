@@ -126,5 +126,6 @@ export const en = {
   previewWith: 'Preview with', sampleData: 'Sample', latestReal: 'Latest real', testPrint: 'Test print', copyName: '{{name}} copy',
   advancedHelp: 'Write HTML using the placeholders listed below. Values are made safe automatically and scripts never run. Click a placeholder to copy it.',
   unsaved: 'Unsaved changes', printSlip: 'Print slip', printReceipt: 'Print receipt',
+  hideMenu: 'Hide menu', showMenu: 'Show menu',
 };
 export type Dict = typeof en;
