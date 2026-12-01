@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Autocomplete, Box, Button, Card, CardContent, Divider, IconButton, InputAdornment, List, ListItemButton, MenuItem, Stack, Table,
-  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography, useMediaQuery, useTheme,
+  Autocomplete, Box, Button, Card, CardContent, Divider, IconButton, InputAdornment, List, ListItemButton, MenuItem, Stack,
+  TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import PrintRounded from '@mui/icons-material/PrintRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
@@ -17,7 +16,7 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { rs, waLink } from '../share';
 import UndoRounded from '@mui/icons-material/UndoRounded';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import { PAY_MODES, UNITS, VEGETABLES, amountInWords, formatDate, formatMoney, round2, today, type Bill } from '@kanakku/shared';
+import { PAY_MODES, UNITS, VEGETABLES, formatDate, formatMoney, round2, today, type Bill, type Settings, type SimpleConfig } from '@kanakku/shared';
 import { useBill, useBills, useLoads, useSave, useSettings } from '../api';
 import { ChoiceGroup, EmptyState, FieldLabel, IconBadge, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
@@ -25,6 +24,8 @@ import { FileBox } from '../components/FileBox';
 import { useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
+import { PrintDoc } from '../print/PrintDoc';
+import { saleBillCtx } from '../print/engine';
 
 export function BillsPage() {
   const { t } = useLabels();
@@ -196,18 +197,15 @@ export function BillView() {
     <QueryState q={q}>{() => {
       const b = q.data!;
       const s = settings.data;
-      const sub = b.items.reduce((x, i) => x + i.amount, 0);
       const remove = async () => {
         if (!(await confirm(t('confirmDelete')))) return;
         del.mutate({ path: `/bills/${b.id}`, method: 'DELETE' }, { onSuccess: () => { toast(t('deleted')); nav('/bills', { replace: true }); }, onError: e => toast(e.message, 'error') });
       };
-      const cell = { borderColor: '#d9dfdc', py: 1 };
       return (
         <>
           <PageHeader back title={`${t('billNo')} ${b.bill_no}`} subtitle={<Stack direction="row" spacing={1} alignItems="center" component="span"><span>{b.party_name}</span><StatusChip info={b} /></Stack>}
             icon={<IconBadge color={tone.bill} size={48}><ReceiptLongRounded /></IconBadge>}
             actions={<>
-              <Button variant="contained" startIcon={<PrintRounded />} onClick={() => window.print()}>{t('print')}</Button>
               {(() => {
                 const href = waLink(b.party_phone, t('waBill', {
                   no: b.bill_no, shop: s?.business_name || '', date: formatDate(b.date), total: rs(b.total), paid: rs(b.paid), balance: rs(b.pending),
@@ -237,84 +235,9 @@ export function BillView() {
             </DialogActions>
           </Dialog>
 
-          <Card sx={{ maxWidth: 860, mx: 'auto', '@media print': { border: 0, maxWidth: 'none' } }}>
-            <Box sx={{ height: 8, bgcolor: 'primary.main', '@media print': { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } }} />
-            <CardContent sx={{ p: { xs: 2.5, sm: 5 }, '@media print': { p: 0, pt: 2 } }}>
-              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={3}>
-                <Stack direction="row" spacing={2} alignItems="center">
-                  {s?.logo_file && <Box component="img" src="/api/logo" alt="" sx={{ height: 64, maxWidth: 140, objectFit: 'contain' }} />}
-                  <Box>
-                  <Typography variant="h5" fontWeight={800} color="primary.dark">{s?.business_name}</Typography>
-                  {s?.address && <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line', mt: 0.5 }}>{s.address}</Typography>}
-                  <Typography variant="body2" color="text.secondary">{[s?.phone, s?.gstin ? `GSTIN: ${s.gstin}` : ''].filter(Boolean).join('  ·  ')}</Typography>
-                  </Box>
-                </Stack>
-                <Box sx={{ textAlign: { sm: 'right' } }}>
-                  <Typography sx={{ fontSize: 13, letterSpacing: 2, fontWeight: 700, color: 'text.secondary' }}>{t('billTitle')}</Typography>
-                  <Typography variant="h5" fontWeight={800}>{b.bill_no}</Typography>
-                  <Typography variant="body2">{t('date')}: <b>{formatDate(b.date)}</b></Typography>
-                  {b.due_date && <Typography variant="body2">{t('due')}: <b>{formatDate(b.due_date)}</b></Typography>}
-                </Box>
-              </Stack>
-
-              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={2} sx={{ my: 4, p: 2, bgcolor: '#f6f8f7', borderRadius: 2, '@media print': { printColorAdjust: 'exact' } }}>
-                <Box>
-                  <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>{t('billTo')}</Typography>
-                  <Typography fontWeight={700} fontSize={17}>{b.party_name}</Typography>
-                  <Typography variant="body2" color="text.secondary">{[b.party_place, b.party_phone].filter(Boolean).join(' · ')}</Typography>
-                </Box>
-                {b.load_no && (
-                  <Box sx={{ textAlign: { sm: 'right' } }}>
-                    <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>{t('loadNo')}</Typography>
-                    <Typography fontWeight={600}>{b.load_no}</Typography>
-                    {b.vehicle_no && <Typography variant="body2" color="text.secondary">{t('vehicle')}: {b.vehicle_no}</Typography>}
-                  </Box>
-                )}
-              </Stack>
-
-              <TableContainer>
-                <Table size="small">
-                  <TableHead><TableRow>
-                    <TableCell sx={cell}>#</TableCell><TableCell sx={cell}>{t('item')}</TableCell>
-                    <TableCell sx={cell} align="right">{t('qty')}</TableCell><TableCell sx={cell} align="right">{t('rate')}</TableCell><TableCell sx={cell} align="right">{t('amount')}</TableCell>
-                  </TableRow></TableHead>
-                  <TableBody>{b.items.map((i, n) => (
-                    <TableRow key={n}>
-                      <TableCell sx={cell}>{n + 1}</TableCell><TableCell sx={{ ...cell, fontWeight: 600 }}>{i.name}</TableCell>
-                      <TableCell sx={cell} align="right">{i.qty} {i.unit}</TableCell><TableCell sx={cell} align="right">{formatMoney(i.rate)}</TableCell>
-                      <TableCell sx={{ ...cell, fontWeight: 600 }} align="right">{formatMoney(i.amount)}</TableCell>
-                    </TableRow>
-                  ))}</TableBody>
-                </Table>
-              </TableContainer>
-
-              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={3} sx={{ mt: 3 }}>
-                <Box sx={{ maxWidth: 380 }}>
-                  <Typography variant="caption" color="text.secondary" fontWeight={700}>{t('inWords')}</Typography>
-                  <Typography variant="body2" sx={{ fontStyle: 'italic' }}>{amountInWords(b.total)}</Typography>
-                  {b.notes && <Typography variant="body2" sx={{ mt: 2 }}>{b.notes}</Typography>}
-                </Box>
-                <Box sx={{ minWidth: 280, display: 'grid', gap: 0.75 }}>
-                  {[[t('subTotal'), formatMoney(sub)], ...b.charges.map(c => [c.label, formatMoney(c.amount)]), ...(b.discount ? [[t('discount'), '− ' + formatMoney(b.discount)]] : [])].map(([k, v], i) => (
-                    <Stack key={i} direction="row" justifyContent="space-between"><Typography color="text.secondary">{k}</Typography><Typography>{v}</Typography></Stack>
-                  ))}
-                  <Divider />
-                  <Stack direction="row" justifyContent="space-between" alignItems="baseline"><Typography fontWeight={700}>{t('total')}</Typography><Typography fontSize={24} fontWeight={800}>{formatMoney(b.total)}</Typography></Stack>
-                  {(!!b.paid || b.written_off > 0) && <>
-                    <Stack direction="row" justifyContent="space-between"><Typography color="text.secondary">{t('paid')}</Typography><Typography color={tone.received}>{formatMoney(b.paid)}</Typography></Stack>
-                    {b.written_off > 0 && <Stack direction="row" justifyContent="space-between" className="no-print">
-                      <Typography color="text.secondary">{t('writtenOff')}{b.write_off_note ? ` (${b.write_off_note})` : ''}</Typography><Typography color="text.secondary">{formatMoney(b.written_off)}</Typography></Stack>}
-                    <Stack direction="row" justifyContent="space-between"><Typography fontWeight={700}>{t('balanceDue')}</Typography><Typography fontWeight={700} color={tone.given}>{formatMoney(b.pending)}</Typography></Stack>
-                  </>}
-                </Box>
-              </Stack>
-
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-end" sx={{ mt: 8 }}>
-                <Typography variant="body2" color="text.secondary">{s?.bill_footer}</Typography>
-                <Box sx={{ textAlign: 'center' }}><Box sx={{ width: 200, borderTop: 1, borderColor: 'text.primary', mb: 0.5 }} /><Typography variant="body2">{t('signature')}</Typography></Box>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Box sx={{ maxWidth: 860, mx: 'auto' }}>
+            {s && <BillPrint b={b} s={s} />}
+          </Box>
 
           <Box className="no-print" sx={{ maxWidth: 860, mx: 'auto' }}>
             <SectionTitle>{t('files')}</SectionTitle>
@@ -324,4 +247,10 @@ export function BillView() {
       );
     }}</QueryState>
   );
+}
+
+/** The bill as it will print, using the chosen design. */
+function BillPrint({ b, s }: { b: Bill; s: Settings }) {
+  const build = useCallback((cfg: SimpleConfig) => saleBillCtx(b, s, cfg), [b, s]);
+  return <Stack spacing={1.5}><PrintDoc docType="sale_bill" build={build} preview /></Stack>;
 }

@@ -27,6 +27,41 @@ export const RATE_PERIODS = ['month', 'year'] as const;
 export type RatePeriod = (typeof RATE_PERIODS)[number];
 export const LOSS_REASONS = ['price_drop', 'spoilage', 'rejection', 'transport', 'bad_debt', 'other'] as const;
 
+// ---------- Print templates ----------
+export const DOC_TYPES = ['sale_bill', 'purchase', 'receipt'] as const;
+export type DocType = (typeof DOC_TYPES)[number];
+export const PAPER_SIZES = ['A4', 'A5', 'thermal80'] as const;
+export type PaperSize = (typeof PAPER_SIZES)[number];
+export const LAYOUTS = ['classic', 'modern', 'compact'] as const;
+export const PRINT_LANGS = ['en', 'ta', 'both'] as const;
+export const FONT_SIZES = ['small', 'normal', 'large'] as const;
+/** Parts of a printed document that easy mode can switch on/off. */
+export const SHOW_KEYS = [
+  'logo', 'address', 'phone', 'gstin', 'party_phone', 'party_place', 'load', 'due_date',
+  'item_no', 'unit', 'words', 'paid_balance', 'notes', 'signature', 'footer',
+] as const;
+export type ShowKey = (typeof SHOW_KEYS)[number];
+
+export interface SimpleConfig {
+  layout: (typeof LAYOUTS)[number];
+  language: (typeof PRINT_LANGS)[number];
+  accent: string;
+  font: (typeof FONT_SIZES)[number];
+  /** Custom title, e.g. "TAX INVOICE"; empty = default for the document type. */
+  title: string;
+  header_note: string;
+  /** Custom footer; empty = the bill footer from Settings. */
+  footer: string;
+  show: Record<ShowKey, boolean>;
+}
+
+export function defaultSimpleConfig(doc: DocType, paper: PaperSize = 'A4'): SimpleConfig {
+  const show = Object.fromEntries(SHOW_KEYS.map(k => [k, true])) as Record<ShowKey, boolean>;
+  if (paper === 'thermal80') { show.address = false; show.signature = false; show.item_no = false; }
+  if (doc === 'receipt') { show.item_no = false; show.unit = false; show.load = false; show.due_date = false; }
+  return { layout: paper === 'thermal80' ? 'compact' : 'classic', language: 'both', accent: '#0f6b4f', font: 'normal', title: '', header_note: '', footer: '', show };
+}
+
 export const ATTACHMENT_OWNERS = ['entry', 'load', 'bill', 'party', 'purchase', 'loan'] as const;
 export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number];
 

@@ -48,6 +48,7 @@ function sessionUser(req: FastifyRequest): SessionUser | undefined {
 const OWNER_ONLY: [string, RegExp][] = [
   ['*', /^\/api\/(reports|book|cash-counts|loans|loan-payments|users|activity|backups?|restore)(\/|\?|$)/],
   ['POST', /^\/api\/settings/], ['PUT', /^\/api\/settings/],
+  ['POST', /^\/api\/templates/], ['PUT', /^\/api\/templates/], // only the owner designs print templates
   ['POST', /^\/api\/loads\/\d+\/settle/], ['POST', /^\/api\/bills\/\d+\/writeoff/],
   ['DELETE', /^\/api\//], // only the owner deletes
 ];

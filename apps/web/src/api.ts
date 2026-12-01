@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Activity, AuthStatus, BackupFile, SearchHit, User,
+  Activity, AuthStatus, BackupFile, PrintTemplate, SearchHit, User,
   Attachment, Bill, BookResult, CashCount, DueItem, Entry, Load, LoadDetail, Loan, LoanDetail, Party, PartyDetail, Purchase, Rate,
   RateBoardRow, ReportResult, Settings, Summary,
 } from '@kanakku/shared';
@@ -71,6 +71,9 @@ export const useCashCounts = () => useQuery({ queryKey: ['cash-counts'], queryFn
 export const useReport = (from: string, to: string) => useQuery({ queryKey: ['reports', from, to], queryFn: () => api<ReportResult>('/reports' + qs({ from, to })) });
 export const useRateBoard = () => useQuery({ queryKey: ['rate-board'], queryFn: () => api<RateBoardRow[]>('/rates/board') });
 export const useRates = (item?: string) => useQuery({ queryKey: ['rates', item || ''], queryFn: () => api<Rate[]>('/rates' + qs({ item })) });
+export const useTemplates = (docType?: string) =>
+  useQuery({ queryKey: ['templates', docType || ''], queryFn: () => api<PrintTemplate[]>('/templates' + qs({ doc_type: docType })) });
+export const useTemplate = (id?: string) => useQuery({ queryKey: ['template', id], queryFn: () => api<PrintTemplate>('/templates/' + id), enabled: !!id });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') });
 export const useAttachments = (ownerType: string, ownerId?: number | null) =>
   useQuery({ queryKey: ['attachments', ownerType, ownerId], queryFn: () => api<Attachment[]>(`/attachments${qs({ owner_type: ownerType, owner_id: ownerId })}`), enabled: !!ownerId });

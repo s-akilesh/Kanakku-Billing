@@ -182,6 +182,54 @@ describe('users and permissions', () => {
   });
 });
 
+describe('print designs', () => {
+  test('starter designs exist with one default per document', async () => {
+    const list = await ok('GET', '/api/templates');
+    assert.equal(list.length, 4);
+    for (const doc of ['sale_bill', 'purchase', 'receipt']) {
+      assert.equal(list.filter((x: { doc_type: string; is_default: number }) => x.doc_type === doc && x.is_default).length, 1, doc);
+    }
+    assert.ok(list.some((x: { paper: string }) => x.paper === 'thermal80'));
+  });
+
+  test('owner can create, edit, switch default and delete designs', async () => {
+    const id = (await ok('POST', '/api/templates', { name: 'Gold A5', doc_type: 'sale_bill', paper: 'A5', config: { accent: '#b8860b', layout: 'modern' } })).id;
+    let t = await ok('GET', `/api/templates/${id}`);
+    assert.equal(t.config.accent, '#b8860b');
+    assert.equal(t.config.show.logo, true, 'missing switches fall back to defaults');
+    assert.equal(t.is_default, 0);
+    await ok('PUT', `/api/templates/${id}`, { name: 'Gold A5', doc_type: 'sale_bill', mode: 'html', paper: 'A5', html: '<b>{{doc.no}}</b>', config: t.config });
+    await ok('POST', `/api/templates/${id}/default`);
+    const sales = (await ok('GET', '/api/templates?doc_type=sale_bill')).filter((x: { is_default: number }) => x.is_default);
+    assert.deepEqual(sales.map((x: { id: number }) => x.id), [id]);
+    t = await ok('GET', `/api/templates/${id}`);
+    assert.equal(t.mode, 'html');
+    await ok('DELETE', `/api/templates/${id}`);
+    assert.equal((await ok('GET', '/api/templates?doc_type=sale_bill')).filter((x: { is_default: number }) => x.is_default).length, 1, 'a new default is picked');
+  });
+
+  test('bad colour and changing the document type are refused', async () => {
+    assert.equal((await call('POST', '/api/templates', { name: 'x', doc_type: 'sale_bill', config: { accent: 'red' } })).status, 400);
+    const r = (await ok('GET', '/api/templates?doc_type=receipt'))[0];
+    assert.equal((await call('PUT', `/api/templates/${r.id}`, { name: 'x', doc_type: 'purchase' })).status, 400);
+  });
+
+  test('the last design of a document cannot be deleted', async () => {
+    const receipts = await ok('GET', '/api/templates?doc_type=receipt');
+    assert.equal(receipts.length, 1);
+    assert.equal((await call('DELETE', `/api/templates/${receipts[0].id}`)).status, 400);
+  });
+
+  test('staff can print with designs but not change them', async () => {
+    const id = (await ok('POST', '/api/users', { name: 'Printer', pin: '2222', role: 'staff' })).id;
+    const staff = (await call('POST', '/api/auth/login', { user_id: id, pin: '2222' }, '')).cookie;
+    assert.equal((await call('GET', '/api/templates', undefined, staff)).status, 200);
+    assert.equal((await call('POST', '/api/templates', { name: 'x', doc_type: 'sale_bill' }, staff)).status, 403);
+    const any = (await ok('GET', '/api/templates'))[0];
+    assert.equal((await call('PUT', `/api/templates/${any.id}`, { name: 'x', doc_type: any.doc_type }, staff)).status, 403);
+  });
+});
+
 describe('backup and restore', () => {
   test('restore brings back the saved data and keeps a safety copy', async () => {
     const { name } = await ok('POST', '/api/backups');

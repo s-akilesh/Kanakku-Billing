@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, Divider, InputAdornment, MenuItem, Paper, Stack, TextField, Typography,
@@ -13,9 +13,11 @@ import CallRounded from '@mui/icons-material/CallRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import {
-  ENTRY_TYPES, GIVEN_CATEGORIES, PAY_MODES, SPENT_CATEGORIES, formatDate, today, type Entry, type EntryType,
+  ENTRY_TYPES, GIVEN_CATEGORIES, PAY_MODES, SPENT_CATEGORIES, formatDate, today, type Entry, type EntryType, type Settings, type SimpleConfig,
 } from '@kanakku/shared';
-import { useDues, useEntries, useEntry, useLoads, usePayables, useSave } from '../api';
+import { useDues, useEntries, useEntry, useLoads, usePayables, useSave, useSettings } from '../api';
+import { PrintDoc } from '../print/PrintDoc';
+import { receiptCtx } from '../print/engine';
 import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
 import { ChoiceGroup, DetailRows, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
@@ -178,6 +180,7 @@ export function EntryView() {
   const { id } = useParams();
   const q = useEntry(id);
   const { t, cat } = useLabels();
+  const settings = useSettings();
   const nav = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
@@ -211,6 +214,7 @@ export function EntryView() {
         <Box sx={{ maxWidth: 860 }}>
           <PageHeader back title={t(e.type + 'Title')} icon={<IconBadge color={tone[TYPE_TONE[e.type]]} size={48}>{TYPE_ICON[e.type]}</IconBadge>}
             actions={<>
+              {settings.data && e.party_id && <ReceiptPrint e={e} s={settings.data} label={t('printReceipt')} />}
               <Button variant="outlined" startIcon={<EditRounded />} component={RouterLink} to={`/entries/${e.id}/edit`}>{t('edit')}</Button>
               <Button variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={remove}>{t('delete')}</Button>
             </>} />
@@ -269,4 +273,10 @@ export function EntriesPage() {
       <QueryState q={list}>{() => <EntryList entries={list.data!} />}</QueryState>
     </>
   );
+}
+
+function ReceiptPrint({ e, s, label }: { e: Entry; s: Settings; label: string }) {
+  const { cat } = useLabels();
+  const build = useCallback((cfg: SimpleConfig) => receiptCtx(e, s, cfg, cat), [e, s, cat]);
+  return <PrintDoc docType="receipt" build={build} label={label} />;
 }

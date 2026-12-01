@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert, Box, Button, Card, CardContent, Divider, InputAdornment, List, ListItemButton, MenuItem, Stack, Table, TableBody,
@@ -11,7 +11,7 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
-import { PAY_MODES, PURCHASE_DEDUCTIONS, formatDate, formatMoney, round2, today, type Purchase } from '@kanakku/shared';
+import { PAY_MODES, PURCHASE_DEDUCTIONS, formatDate, formatMoney, round2, today, type Purchase, type Settings, type SimpleConfig } from '@kanakku/shared';
 import { useAdvances, useLoads, usePurchase, usePurchases, useSave, useSettings } from '../api';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { rs, waLink } from '../share';
@@ -22,6 +22,8 @@ import { ChargeRows, ItemRows, chargesTotal, itemsTotal, type ChargeRow, type It
 import { useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
+import { PrintDoc } from '../print/PrintDoc';
+import { purchaseCtx } from '../print/engine';
 
 export function PurchasesPage() {
   const { t } = useLabels();
@@ -187,6 +189,7 @@ export function PurchaseView() {
                 return href && <Button variant="outlined" startIcon={<WhatsAppIcon />} href={href} target="_blank" rel="noreferrer"
                   sx={{ color: '#128c4a', borderColor: '#128c4a' }}>{t('whatsapp')}</Button>;
               })()}
+              {settings.data && <PurchasePrint p={p} s={settings.data} label={t('printSlip')} />}
               <Button variant="outlined" startIcon={<EditRounded />} component={RouterLink} to={`/purchases/${p.id}/edit`}>{t('edit')}</Button>
               <Button variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={remove}>{t('delete')}</Button>
             </>} />
@@ -229,4 +232,9 @@ export function PurchaseView() {
       );
     }}</QueryState>
   );
+}
+
+function PurchasePrint({ p, s, label }: { p: Purchase; s: Settings; label: string }) {
+  const build = useCallback((cfg: SimpleConfig) => purchaseCtx(p, s, cfg), [p, s]);
+  return <PrintDoc docType="purchase" build={build} label={label} />;
 }

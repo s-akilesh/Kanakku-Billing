@@ -1,4 +1,17 @@
-import type { EntryType, LoadStatus, LoanKind, PartyRole, RatePeriod } from './constants';
+import type { DocType, EntryType, LoadStatus, LoanKind, PaperSize, PartyRole, RatePeriod, SimpleConfig } from './constants';
+
+export interface PrintTemplate {
+  id: number;
+  name: string;
+  doc_type: DocType;
+  mode: 'simple' | 'html';
+  paper: PaperSize;
+  config: SimpleConfig;
+  html: string;
+  css: string;
+  is_default: 0 | 1;
+  updated_at: string;
+}
 
 export type PayStatus = 'pending' | 'partial' | 'collected' | 'written_off';
 export interface PayInfo {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DEFAULT_SETTINGS, type Settings } from '@kanakku/shared';
+import { DEFAULT_SETTINGS, DOC_TYPES, defaultSimpleConfig, type Settings } from '@kanakku/shared';
 import { DATA, UPLOADS, BACKUPS } from './paths';
 
 fs.mkdirSync(UPLOADS, { recursive: true });
@@ -76,6 +76,10 @@ CREATE TABLE IF NOT EXISTS activity(
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT DEFAULT ${NOW}, user_id INTEGER, user_name TEXT, action TEXT NOT NULL,
   entity TEXT, entity_id INTEGER, path TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS ix_activity_at ON activity(at);
+CREATE TABLE IF NOT EXISTS print_templates(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, doc_type TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'simple',
+  paper TEXT NOT NULL DEFAULT 'A4', config TEXT, html TEXT, css TEXT, is_default INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT ${NOW}, updated_at TEXT DEFAULT ${NOW});
 `);
 addColumn('bills', 'written_off', 'REAL DEFAULT 0');
 addColumn('bills', 'write_off_note', 'TEXT');
@@ -88,6 +92,12 @@ addColumn('loans', 'mode', 'TEXT'); // how the loan money came in (cash / bank)
 db.exec(`INSERT OR IGNORE INTO loan_loads(loan_id, load_id, amount)
   SELECT id, load_id, principal FROM loans WHERE load_id IS NOT NULL AND id NOT IN (SELECT loan_id FROM loan_loads)`);
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) db.prepare('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)').run(k, v);
+// Starter print designs: one standard A4 design per document, plus a thermal-roll bill.
+if (!(db.prepare('SELECT COUNT(*) AS n FROM print_templates').get() as { n: number }).n) {
+  const add = db.prepare(`INSERT INTO print_templates(name, doc_type, mode, paper, config, html, css, is_default) VALUES(?,?,'simple',?,?,'','',?)`);
+  for (const d of DOC_TYPES) add.run('Standard A4', d, 'A4', JSON.stringify(defaultSimpleConfig(d, 'A4')), 1);
+  add.run('Thermal 80 mm', 'sale_bill', 'thermal80', JSON.stringify(defaultSimpleConfig('sale_bill', 'thermal80')), 0);
+}
 }
 
 // Add columns to tables created by older versions.

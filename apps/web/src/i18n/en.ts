@@ -112,5 +112,19 @@ export const en = {
   logo: 'Shop logo', uploadLogo: 'Upload logo', removeLogo: 'Remove logo', logoHelp: 'PNG or JPG, shown on printed bills.',
   searchAll: 'Search people, bills, loads…', searchShort: 'Search', noResults: 'No results', s_party: 'Person', s_bill: 'Bill', s_purchase: 'Purchase', s_load: 'Load', s_entry: 'Entry', s_loan: 'Loan',
   loadsUsed: 'Loads this money paid for', addLoad: 'Add load', interestShare: 'Interest share', usedHere: 'Used for this load', notAllocated: 'Not linked to a load',
+  // Print designs
+  templates: 'Bill designs', templatesSub: 'How bills, purchase slips and receipts look when printed', design: 'Design', editDesign: 'Edit design',
+  newDesign: 'New design', doc_sale_bill: 'Sale bill', doc_purchase: 'Purchase slip', doc_receipt: 'Receipt / payment voucher',
+  paper: 'Paper', paper_A4: 'A4', paper_A5: 'A5 (half page)', paper_thermal80: 'Thermal roll 80 mm', easyMode: 'Easy', advancedMode: 'Advanced (HTML)',
+  layout: 'Layout', l_classic: 'Classic', l_modern: 'Modern', l_compact: 'Compact', printLanguage: 'Print language', pl_en: 'English', pl_ta: 'தமிழ்', pl_both: 'Both',
+  accentColor: 'Colour', fontSize: 'Text size', f_small: 'Small', f_normal: 'Normal', f_large: 'Large', docTitle: 'Title (empty = default)',
+  headerNote: 'Note under the header', footerText: 'Footer (empty = from Settings)', showParts: 'Show on the page',
+  sh_logo: 'Logo', sh_address: 'Shop address', sh_phone: 'Shop phone', sh_gstin: 'GSTIN', sh_party_phone: 'Customer phone', sh_party_place: 'Customer place',
+  sh_load: 'Load & vehicle', sh_due_date: 'Due date', sh_item_no: 'Item numbers', sh_unit: 'Units', sh_words: 'Amount in words',
+  sh_paid_balance: 'Paid & balance', sh_notes: 'Notes', sh_signature: 'Signature', sh_footer: 'Footer',
+  setDefault: 'Use by default', isDefault: 'Default', duplicate: 'Duplicate', startFromEasy: 'Start from easy design', placeholders: 'Placeholders',
+  previewWith: 'Preview with', sampleData: 'Sample', latestReal: 'Latest real', testPrint: 'Test print', copyName: '{{name}} copy',
+  advancedHelp: 'Write HTML using the placeholders listed below. Values are made safe automatically and scripts never run. Click a placeholder to copy it.',
+  unsaved: 'Unsaved changes', printSlip: 'Print slip', printReceipt: 'Print receipt',
 };
 export type Dict = typeof en;

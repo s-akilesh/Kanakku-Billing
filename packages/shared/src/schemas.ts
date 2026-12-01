@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { ENTRY_TYPES, LOAD_STATUSES, LOAN_KINDS, PARTY_ROLES, RATE_PERIODS } from './constants';
+import {
+  DOC_TYPES, ENTRY_TYPES, FONT_SIZES, LAYOUTS, LOAD_STATUSES, LOAN_KINDS, PAPER_SIZES, PARTY_ROLES, PRINT_LANGS, RATE_PERIODS,
+} from './constants';
 
 // Lenient input helpers: empty values become null, numbers may arrive as strings.
 const blank = (v: unknown) => v == null || String(v).trim() === '';
@@ -145,6 +147,27 @@ export const userUpdateInput = z.object({
   role: z.enum(['owner', 'staff']).optional(),
   active: z.preprocess(v => (v == null ? undefined : v ? 1 : 0), z.number().optional()),
 });
+
+export const templateInput = z.object({
+  name: optStr.refine(v => !!v, 'Name is required'),
+  doc_type: z.enum(DOC_TYPES),
+  mode: z.enum(['simple', 'html']).default('simple'),
+  paper: z.enum(PAPER_SIZES).default('A4'),
+  // Easy-mode settings; unknown keys are kept so newer options survive older clients.
+  config: z.object({
+    layout: z.enum(LAYOUTS).default('classic'),
+    language: z.enum(PRINT_LANGS).default('both'),
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colour must look like #0f6b4f').default('#0f6b4f'),
+    font: z.enum(FONT_SIZES).default('normal'),
+    title: z.string().max(80).default(''),
+    header_note: z.string().max(500).default(''),
+    footer: z.string().max(500).default(''),
+    show: z.record(z.boolean()).default({}),
+  }).passthrough().default({}),
+  html: z.string().max(200_000).default(''),
+  css: z.string().max(100_000).default(''),
+});
+export type TemplateInput = z.input<typeof templateInput>;
 
 export const loanPaymentInput = z.object({
   amount: money('Amount').refine(v => v != null && v > 0, 'Amount must be more than 0'),

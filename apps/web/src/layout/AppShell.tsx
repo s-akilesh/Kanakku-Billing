@@ -4,6 +4,7 @@ import SearchRounded from '@mui/icons-material/SearchRounded';
 import LogoutRounded from '@mui/icons-material/LogoutRounded';
 import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
 import HistoryRounded from '@mui/icons-material/HistoryRounded';
+import DesignServicesRounded from '@mui/icons-material/DesignServicesRounded';
 import { useIsOwner, useMe, useSignOut } from '../auth';
 import { SearchDialog, useSearchShortcut } from '../components/Search';
 import { PersonAvatar } from '../components/ui';
@@ -42,6 +43,7 @@ const NAV = [
   { to: '/reports', key: 'reports', icon: <AssessmentRounded />, owner: true },
   { to: '/rates', key: 'rates', icon: <ShowChartRounded /> },
   { to: '/entries', key: 'entries', icon: <ListAltRounded /> },
+  { to: '/templates', key: 'templates', icon: <DesignServicesRounded />, owner: true },
   { to: '/users', key: 'users', icon: <ManageAccountsRounded />, owner: true },
   { to: '/activity', key: 'activity', icon: <HistoryRounded />, owner: true },
   { to: '/settings', key: 'settings', icon: <SettingsRounded />, owner: true },

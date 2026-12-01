@@ -14,6 +14,7 @@ import { BooksPage } from './pages/Books';
 import { ReportsPage } from './pages/Reports';
 import { RatesPage } from './pages/Rates';
 import { ActivityPage, UsersPage } from './pages/Users';
+import { TemplateEditor, TemplatesPage } from './pages/Templates';
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -58,6 +59,8 @@ export function App() {
         <Route path="/rates" element={<RatesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/users" element={<UsersPage />} />
+        <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/templates/:id" element={<TemplateEditor />} />
         <Route path="/activity" element={<ActivityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

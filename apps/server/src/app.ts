@@ -14,6 +14,7 @@ import purchases from './routes/purchases';
 import loans from './routes/loans';
 import reports from './routes/reports';
 import admin from './routes/admin';
+import templates from './routes/templates';
 
 /** The whole app without listening on a port (tests use app.inject). */
 export async function buildApp({ serveWeb = true } = {}) {
@@ -43,6 +44,7 @@ export async function buildApp({ serveWeb = true } = {}) {
   await app.register(loans);
   await app.register(reports);
   await app.register(admin);
+  await app.register(templates);
 
   // Built web app (production). In development Vite serves the UI and proxies /api here.
   const hasWeb = serveWeb && fs.existsSync(WEB_DIST);

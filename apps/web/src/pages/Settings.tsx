@@ -6,6 +6,8 @@ import {
 } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import RestoreRounded from '@mui/icons-material/RestoreRounded';
+import DesignServicesRounded from '@mui/icons-material/DesignServicesRounded';
+import { Link as RouterLink } from 'react-router-dom';
 import ImageRounded from '@mui/icons-material/ImageRounded';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
@@ -71,6 +73,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TextField label={t('nextBillNo')} type="number" inputProps={{ min: 1 }} value={f.next_bill_no} onChange={set('next_bill_no')} />
         </Stack>
         <TextField label={t('billFooter')} value={f.bill_footer} onChange={set('bill_footer')} />
+        <Box><Button variant="outlined" startIcon={<DesignServicesRounded />} component={RouterLink} to="/templates">{t('templates')}</Button></Box>
       </Section>
       <Section icon={<MenuBookRounded />} title={t('books')}>
         <Typography color="text.secondary">{t('booksHelp')}</Typography>

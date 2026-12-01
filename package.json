@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,blue \"npm:dev -w @kanakku/server\" \"npm:dev -w @kanakku/web\"",
-    "typecheck": "tsc -p packages/shared --noEmit && tsc -p apps/server --noEmit && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p packages/shared --noEmit && tsc -p apps/server --noEmit && tsc -p apps/server/test --noEmit && tsc -p apps/web --noEmit",
     "build": "npm run typecheck && npm test && npm run build -w @kanakku/web && npm run build -w @kanakku/server",
     "start": "node apps/server/dist/server.js",
     "test": "npm test -w @kanakku/server"
