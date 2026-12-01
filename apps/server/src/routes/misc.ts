@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { ATTACHMENT_OWNERS, DEFAULT_SETTINGS, today, type Summary } from '@kanakku/shared';
 import { all, bad, db, get, insert, notFound, run, setSetting } from '../db';
-import { allocate, BALANCE_SQL, decorateEntries, ENTRY_SELECT, sum } from '../money';
+import { allocate, allocatePayables, BALANCE_SQL, decorateEntries, decorateLoans, ENTRY_SELECT, LOAN_SELECT, sum } from '../money';
 import { BACKUPS, UPLOADS } from '../paths';
 
 const MAX_UPLOAD = 20 * 1024 * 1024;
@@ -18,10 +18,15 @@ export default async function misc(app: FastifyInstance) {
   app.get('/api/summary', (): Summary => {
     const { items } = allocate();
     const month = today().slice(0, 7);
-    const monthSum = (type: string) => get(`SELECT COALESCE(SUM(amount),0) AS s FROM entries WHERE type=? AND substr(date,1,7)=?`, type, month).s;
+    // Advance adjustments move no cash, so they are left out of the month's money in/out.
+    const monthSum = (type: string) => get(`SELECT COALESCE(SUM(amount),0) AS s FROM entries WHERE type=? AND substr(date,1,7)=? AND COALESCE(mode,'')<>'adjust'`, type, month).s;
     const balances = all<{ b: number }>(`SELECT ROUND(${BALANCE_SQL},2) AS b FROM parties p`).map(r => r.b);
     const late = items.filter(i => i.overdue);
+    const loans = decorateLoans(all(`${LOAN_SELECT} WHERE n.status='open'`));
     return {
+      to_pay_farmers: sum(allocatePayables().items, i => i.pending),
+      loans_due: sum(loans, l => l.calc.total_due), loans_open: loans.length, loans_late: loans.filter(l => l.overdue || l.due_soon).length,
+      month_purchases: get(`SELECT COALESCE(SUM(total),0) AS s FROM purchases WHERE substr(date,1,7)=?`, month).s,
       to_collect: sum(balances.filter(b => b > 0), b => b),
       to_give: sum(balances.filter(b => b < 0), b => -b),
       overdue: sum(late, i => i.pending), overdue_count: late.length,

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { billInput, round2, today } from '@kanakku/shared';
+import { billInput, round2, today, writeOffInput } from '@kanakku/shared';
 import { all, bad, exists, get, getSetting, insert, notFound, run, setSetting, tx, update } from '../db';
-import { BILL_SELECT, decorateBills, deleteAttachments, sum } from '../money';
+import { allocate, BILL_SELECT, decorateBills, deleteAttachments, sum } from '../money';
 
 type Id = { Params: { id: string } };
 
@@ -57,6 +57,18 @@ export default async function bills(app: FastifyInstance) {
     if (!exists('bills', id)) throw notFound();
     update('bills', id, billFields(req.body).row);
     return { id };
+  });
+
+  /** Bad debt: stop expecting (part of) the balance. amount 0 undoes it; no amount = write off all that is pending. */
+  app.post<Id>('/api/bills/:id/writeoff', req => {
+    const id = Number(req.params.id);
+    const it = allocate().byKey.get(`bill:${id}`);
+    if (!it) throw notFound();
+    const b = writeOffInput.parse(req.body);
+    const max = round2(it.amount - it.paid);
+    const amount = b.amount == null ? max : Math.min(b.amount, max);
+    run('UPDATE bills SET written_off=?, write_off_note=? WHERE id=?', amount, amount ? b.note : null, id);
+    return { ok: true, written_off: amount };
   });
 
   app.delete<Id>('/api/bills/:id', req => {

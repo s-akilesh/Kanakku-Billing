@@ -1,6 +1,6 @@
-import type { EntryType, LoadStatus, PartyRole } from './constants';
+import type { EntryType, LoadStatus, LoanKind, PartyRole, RatePeriod } from './constants';
 
-export type PayStatus = 'pending' | 'partial' | 'collected';
+export type PayStatus = 'pending' | 'partial' | 'collected' | 'written_off';
 export interface PayInfo {
   paid?: number;
   pending?: number;
@@ -31,7 +31,7 @@ export interface Entry extends PayInfo {
   category: string | null;
   returnable: 0 | 1;
   due_date: string | null;
-  against_type: 'entry' | 'bill' | null;
+  against_type: 'entry' | 'bill' | 'purchase' | null;
   against_id: number | null;
   mode: string | null;
   notes: string | null;
@@ -60,6 +60,8 @@ export interface Bill extends PayInfo {
   charges: BillCharge[];
   discount: number;
   total: number;
+  written_off: number;
+  write_off_note: string | null;
   notes: string | null;
   party_name: string;
   party_phone: string | null;
@@ -68,6 +70,70 @@ export interface Bill extends PayInfo {
   load_goods: string | null;
   vehicle_no: string | null;
   receipts?: Receipt[];
+}
+
+/** Farmer purchase bill (what we owe the farmer). */
+export interface Purchase extends PayInfo {
+  id: number;
+  purchase_no: string;
+  date: string;
+  party_id: number;
+  load_id: number | null;
+  due_date: string | null;
+  items: BillItem[];
+  deductions: BillCharge[];
+  gross: number;
+  total: number;
+  notes: string | null;
+  party_name: string;
+  party_phone: string | null;
+  party_place: string | null;
+  load_no: string | null;
+  load_goods: string | null;
+  payments?: Receipt[];
+}
+
+export interface Loan {
+  id: number;
+  loan_no: string;
+  party_id: number;
+  kind: LoanKind;
+  principal: number;
+  interest_rate: number;
+  rate_period: RatePeriod;
+  date: string;
+  due_date: string | null;
+  load_id: number | null;
+  notes: string | null;
+  status: 'open' | 'closed';
+  party_name: string;
+  party_phone: string | null;
+  load_no: string | null;
+  load_goods: string | null;
+  calc: LoanCalc;
+  overdue: boolean;
+  due_soon: boolean;
+}
+export interface LoanPayment { id: number; loan_id: number; date: string; amount: number; mode: string | null; notes: string | null }
+export interface LoanDetail extends Loan { payments: LoanPayment[] }
+
+export interface LoanCalc {
+  principal_out: number;
+  interest_due: number;
+  total_due: number;
+  interest_paid: number;
+  principal_paid: number;
+  interest_total: number;
+  days: number;
+}
+
+export interface Settlement {
+  settled_at: string;
+  profit: number;
+  shares: { name: string; percent: number; amount: number }[];
+  loss_reason: string | null;
+  loss_bearer: string | null;
+  notes: string | null;
 }
 
 export interface Load {
@@ -89,7 +155,11 @@ export interface Load {
   purchase: number;
   expenses: number;
   sales: number;
+  written_off: number;
+  interest: number;
   profit: number;
+  settled_at: string | null;
+  settlement: Settlement | null;
 }
 
 export interface LoadUpdate {
@@ -104,14 +174,19 @@ export interface LoadUpdate {
 
 export interface LoadDetail extends Load {
   collected: number;
+  paid_to_farmers: number;
   expenses_by_category: Record<string, number>;
+  qty: { bought: number; sold: number; wastage: number; avg_buy: number; avg_sell: number; unit: string };
   entries: Entry[];
   bills: Bill[];
+  purchases: Purchase[];
+  loans: Loan[];
   updates: LoadUpdate[];
 }
 
 export interface DueItem extends Required<PayInfo> {
-  kind: 'entry' | 'bill';
+  kind: 'entry' | 'bill' | 'purchase';
+  written_off: number;
   id: number;
   party_id: number;
   date: string;
@@ -126,7 +201,10 @@ export interface DueItem extends Required<PayInfo> {
 export interface PartyDetail extends Party {
   entries: Entry[];
   bills: Bill[];
+  purchases: Purchase[];
+  loans: Loan[];
   dues: DueItem[];
+  payables: DueItem[];
 }
 
 export interface Summary {
@@ -139,6 +217,11 @@ export interface Summary {
   month_spent: number;
   month_sales: number;
   active_loads: number;
+  to_pay_farmers: number;
+  loans_due: number;
+  loans_open: number;
+  loans_late: number;
+  month_purchases: number;
   recent: Entry[];
 }
 

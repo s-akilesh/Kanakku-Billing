@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Menu, MenuItem } from '@mui/material';
+import MenuRounded from '@mui/icons-material/MenuRounded';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,17 +25,37 @@ const NAV = [
   { to: '/dues', key: 'dues', icon: <AccountBalanceWalletRounded /> },
   { to: '/people', key: 'people', icon: <GroupRounded /> },
   { to: '/loads', key: 'loads', icon: <LocalShippingRounded /> },
+  { to: '/purchases', key: 'purchases', icon: <ShoppingBasketRounded /> },
   { to: '/bills', key: 'bills', icon: <ReceiptLongRounded /> },
+  { to: '/loans', key: 'loans', icon: <AccountBalanceRounded /> },
   { to: '/entries', key: 'entries', icon: <ListAltRounded /> },
   { to: '/settings', key: 'settings', icon: <SettingsRounded /> },
 ];
-const MOBILE_NAV = NAV.slice(0, 5);
+const MOBILE_NAV = NAV.filter(n => ['/', '/dues', '/people', '/loads', '/bills'].includes(n.to));
+const MOBILE_MORE = NAV.filter(n => !MOBILE_NAV.includes(n));
 
 const activeKey = (path: string) => {
   if (path === '/') return '/';
-  const map: Record<string, string> = { new: '/entries', entries: '/entries', people: '/people', loads: '/loads', bills: '/bills', dues: '/dues', settings: '/settings' };
-  return map[path.split('/')[1]] || '/';
+  const seg = path.split('/')[1];
+  return seg === 'new' ? '/entries' : NAV.find(n => n.to === '/' + seg)?.to || '/';
 };
+
+function MoreMenu() {
+  const { t } = useTranslation();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Tooltip title={t('more')}><IconButton onClick={e => setAnchor(e.currentTarget)}><MenuRounded /></IconButton></Tooltip>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+        {MOBILE_MORE.map(n => (
+          <MenuItem key={n.to} component={RouterLink} to={n.to} onClick={() => setAnchor(null)} sx={{ py: 1.25, minWidth: 200 }}>
+            <ListItemIcon>{n.icon}</ListItemIcon>{t(n.key)}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
 
 function Brand({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
@@ -92,8 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Toolbar sx={{ gap: 1 }}>
               <Box sx={{ flex: 1 }}><Brand compact /></Box>
               <LangToggle />
-              <Tooltip title={t('entries')}><IconButton component={RouterLink} to="/entries"><ListAltRounded /></IconButton></Tooltip>
-              <Tooltip title={t('settings')}><IconButton component={RouterLink} to="/settings"><SettingsRounded /></IconButton></Tooltip>
+              <MoreMenu />
             </Toolbar>
           </AppBar>
         )}

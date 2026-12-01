@@ -13,6 +13,8 @@ import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import SavingsRounded from '@mui/icons-material/SavingsRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import { LoanList } from './Loans';
 import { PARTY_ROLES, formatDate, round2, type Party, type PartyRole } from '@kanakku/shared';
 import { useParties, useParty, useSave } from '../api';
 import { ChoiceGroup, EmptyState, FieldLabel, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, useConfirm, useToast } from '../components/ui';
@@ -124,10 +126,12 @@ export function PersonPage() {
       const rows = [
         ...p.entries.map(e => ({
           date: e.date, id: e.id, to: `/entries/${e.id}`, icon: TYPE_ICON[e.type], text: e.purpose || cat(e.category) || t(e.type + 'Title'),
-          plus: e.type === 'given' && e.returnable ? e.amount : 0, minus: e.type === 'received' ? e.amount : 0,
-          info: (e.type === 'given' && !e.returnable) || e.type === 'spent' ? e.amount : 0,
+          // Payments on a purchase bill count; other non-returnable payments are shown for information only.
+          plus: e.type === 'given' && (e.returnable || e.against_type === 'purchase') ? e.amount : 0, minus: e.type === 'received' ? e.amount : 0,
+          info: (e.type === 'given' && !e.returnable && e.against_type !== 'purchase') || e.type === 'spent' ? e.amount : 0,
         })),
-        ...p.bills.map(b => ({ date: b.date, id: b.id, to: `/bills/${b.id}`, icon: <ReceiptLongRounded />, text: `${t('billNo')} ${b.bill_no}`, plus: b.total, minus: 0, info: 0 })),
+        ...p.bills.map(b => ({ date: b.date, id: b.id, to: `/bills/${b.id}`, icon: <ReceiptLongRounded />, text: `${t('billNo')} ${b.bill_no}`, plus: b.total - (b.written_off || 0), minus: 0, info: 0 })),
+        ...p.purchases.map(u => ({ date: u.date, id: u.id, to: `/purchases/${u.id}`, icon: <ShoppingBasketRounded />, text: `${t('purchaseNo')} ${u.purchase_no}`, plus: 0, minus: u.total, info: 0 })),
       ].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
       let bal = 0;
       const ledger = rows.map(r => ({ ...r, bal: (bal = round2(bal + r.plus - r.minus)) }));
@@ -153,12 +157,16 @@ export function PersonPage() {
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
                 <Button variant="outlined" sx={{ color: tone.given, borderColor: tone.given }} startIcon={<PaymentsRounded />} component={RouterLink} to={`/new/given?party=${p.id}`}>{t('gave')}</Button>
                 <Button variant="outlined" sx={{ color: tone.received, borderColor: tone.received }} startIcon={<SavingsRounded />} component={RouterLink} to={`/new/received?party=${p.id}`}>{t('got')}</Button>
-                <Button variant="outlined" sx={{ color: tone.bill, borderColor: tone.bill }} startIcon={<ReceiptLongRounded />} component={RouterLink} to={`/bills/new?party=${p.id}`}>{t('makeBill')}</Button>
+                {p.role === 'farmer'
+                  ? <Button variant="outlined" sx={{ color: tone.spent, borderColor: tone.spent }} startIcon={<ShoppingBasketRounded />} component={RouterLink} to={`/purchases/new?party=${p.id}`}>{t('buy')}</Button>
+                  : <Button variant="outlined" sx={{ color: tone.bill, borderColor: tone.bill }} startIcon={<ReceiptLongRounded />} component={RouterLink} to={`/bills/new?party=${p.id}`}>{t('makeBill')}</Button>}
               </Stack>
             </CardContent>
           </Card>
 
           {p.dues.length > 0 && <><SectionTitle>{t('toCollect')}</SectionTitle><DueList items={p.dues} hideParty /></>}
+          {p.payables.length > 0 && <><SectionTitle>{t('toPay')}</SectionTitle><DueList items={p.payables} hideParty /></>}
+          {p.loans.length > 0 && <><SectionTitle>{t('loans')}</SectionTitle><LoanList loans={p.loans} /></>}
 
           <SectionTitle>{t('ledger')}</SectionTitle>
           {ledger.length ? (

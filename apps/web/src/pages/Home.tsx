@@ -2,6 +2,8 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, Button, Grid2 as Grid, Typography } from '@mui/material';
 import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
 import SavingsRounded from '@mui/icons-material/SavingsRounded';
 import LocalGasStationRounded from '@mui/icons-material/LocalGasStationRounded';
 import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
@@ -25,11 +27,13 @@ export function Home() {
   const now = new Date().toLocaleDateString(i18n.language === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const actions = [
+    { to: '/purchases/new', icon: <ShoppingBasketRounded />, title: t('buy'), sub: t('buySub'), color: tone.spent },
+    { to: '/bills/new', icon: <ReceiptLongRounded />, title: t('makeBill'), sub: t('makeBillSub'), color: tone.bill },
     { to: '/new/given', icon: <PaymentsRounded />, title: t('gave'), sub: t('gaveSub'), color: tone.given },
     { to: '/new/received', icon: <SavingsRounded />, title: t('got'), sub: t('gotSub'), color: tone.received },
-    { to: '/new/spent', icon: <LocalGasStationRounded />, title: t('spent'), sub: t('spentSub'), color: tone.spent },
     { to: '/loads/new', icon: <LocalShippingRounded />, title: t('newLoad'), sub: t('newLoadSub'), color: tone.load },
-    { to: '/bills/new', icon: <ReceiptLongRounded />, title: t('makeBill'), sub: t('makeBillSub'), color: tone.bill },
+    { to: '/new/spent', icon: <LocalGasStationRounded />, title: t('spent'), sub: t('spentSub'), color: '#b45309' },
+    { to: '/loans/new', icon: <AccountBalanceRounded />, title: t('newLoan'), sub: t('loanSub'), color: '#0f5f8a' },
     { to: '/dues', icon: <AccountBalanceWalletRounded />, title: t('toCollect'), sub: t('toCollectSub'), color: tone.dues },
   ];
 
@@ -41,7 +45,7 @@ export function Home() {
       </Box>
 
       <Grid container spacing={2}>
-        {actions.map(a => <Grid key={a.to} size={{ xs: 12, sm: 6, lg: 4 }}><ActionCard {...a} /></Grid>)}
+        {actions.map(a => <Grid key={a.to} size={{ xs: 12, sm: 6, lg: 3 }}><ActionCard {...a} /></Grid>)}
       </Grid>
 
       <QueryState q={summary}>{() => {
@@ -50,17 +54,20 @@ export function Home() {
           <>
             <SectionTitle>{t('overview')}</SectionTitle>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('toCollect')} value={formatMoney(s.to_collect)} icon={<AccountBalanceWalletRounded />} color={tone.received} to="/dues" /></Grid>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('overdue')} value={formatMoney(s.overdue)} hint={`${s.overdue_count} ${t('dues')}`} icon={<ScheduleRounded />} color={tone.late} to="/dues?late=1" /></Grid>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('toGive')} value={formatMoney(s.to_give)} icon={<NorthEastRounded />} color={tone.spent} to="/people" /></Grid>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('activeLoads')} value={s.active_loads} icon={<LocalShippingRounded />} color={tone.load} to="/loads" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toCollect')} value={formatMoney(s.to_collect)} icon={<AccountBalanceWalletRounded />} color={tone.received} to="/dues" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('overdue')} value={formatMoney(s.overdue)} hint={`${s.overdue_count} ${t('dues')}`} icon={<ScheduleRounded />} color={tone.late} to="/dues?late=1" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toPayFarmers')} value={formatMoney(s.to_pay_farmers)} icon={<ShoppingBasketRounded />} color={tone.spent} to="/dues?tab=pay" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('loansDue')} value={formatMoney(s.loans_due)}
+                hint={s.loans_late ? `${s.loans_late} ${t('dueSoon')} / ${t('late')}` : `${s.loans_open} ${t('loanOpen')}`} icon={<AccountBalanceRounded />} color="#0f5f8a" to="/loans" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toGive')} value={formatMoney(s.to_give)} icon={<NorthEastRounded />} color={tone.given} to="/people" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('activeLoads')} value={s.active_loads} icon={<LocalShippingRounded />} color={tone.load} to="/loads" /></Grid>
             </Grid>
 
             <SectionTitle>{t('thisMonth')}</SectionTitle>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('givenTitle')} value={formatMoney(s.month_given)} icon={<NorthEastRounded />} color={tone.given} to="/entries?type=given" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('purchases')} value={formatMoney(s.month_purchases)} icon={<ShoppingBasketRounded />} color={tone.spent} to="/purchases" /></Grid>
               <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('receivedTitle')} value={formatMoney(s.month_received)} icon={<SouthWestRounded />} color={tone.received} to="/entries?type=received" /></Grid>
-              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('spentTitle')} value={formatMoney(s.month_spent)} icon={<LocalGasStationRounded />} color={tone.spent} to="/entries?type=spent" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('spentTitle')} value={formatMoney(s.month_spent)} icon={<LocalGasStationRounded />} color="#b45309" to="/entries?type=spent" /></Grid>
               <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('sales')} value={formatMoney(s.month_sales)} icon={<TrendingUpRounded />} color={tone.bill} to="/bills" /></Grid>
             </Grid>
 

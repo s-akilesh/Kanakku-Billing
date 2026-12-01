@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Attachment, Bill, DueItem, Entry, Load, LoadDetail, Party, PartyDetail, Settings, Summary,
+  Attachment, Bill, DueItem, Entry, Load, LoadDetail, Loan, LoanDetail, Party, PartyDetail, Purchase, Settings, Summary,
 } from '@kanakku/shared';
 
 export const queryClient = new QueryClient({
@@ -37,6 +37,14 @@ export const useLoads = (active?: boolean) => useQuery({ queryKey: ['loads', !!a
 export const useLoad = (id?: string) => useQuery({ queryKey: ['load', id], queryFn: () => api<LoadDetail>('/loads/' + id), enabled: !!id });
 export const useBills = (q?: string) => useQuery({ queryKey: ['bills', q || ''], queryFn: () => api<Bill[]>('/bills' + qs({ q })) });
 export const useBill = (id?: string) => useQuery({ queryKey: ['bill', id], queryFn: () => api<Bill>('/bills/' + id), enabled: !!id });
+export const usePurchases = (q?: string) => useQuery({ queryKey: ['purchases', q || ''], queryFn: () => api<Purchase[]>('/purchases' + qs({ q })) });
+export const usePurchase = (id?: string) => useQuery({ queryKey: ['purchase', id], queryFn: () => api<Purchase>('/purchases/' + id), enabled: !!id });
+export const usePayables = (f: { party?: number | null; late?: boolean }) =>
+  useQuery({ queryKey: ['payables', f], queryFn: () => api<DueItem[]>('/payables' + qs({ party: f.party, late: f.late ? 1 : undefined })), enabled: f.party !== null });
+export const useAdvances = (party: number | null) =>
+  useQuery({ queryKey: ['advances', party], queryFn: () => api<DueItem[]>('/advances' + qs({ party })), enabled: !!party });
+export const useLoans = (open?: boolean) => useQuery({ queryKey: ['loans', !!open], queryFn: () => api<Loan[]>('/loans' + qs({ status: open ? 'open' : undefined })) });
+export const useLoan = (id?: string) => useQuery({ queryKey: ['loan', id], queryFn: () => api<LoanDetail>('/loans/' + id), enabled: !!id });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') });
 export const useAttachments = (ownerType: string, ownerId?: number | null) =>
   useQuery({ queryKey: ['attachments', ownerType, ownerId], queryFn: () => api<Attachment[]>(`/attachments${qs({ owner_type: ownerType, owner_id: ownerId })}`), enabled: !!ownerId });

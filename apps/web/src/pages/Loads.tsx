@@ -1,15 +1,21 @@
 import { useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
-  Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Divider, FormControlLabel, Grid2 as Grid, LinearProgress,
-  List, ListItemButton, Stack, Step, StepLabel, Stepper, TextField, Typography, useMediaQuery, useTheme,
+  Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
+  FormControlLabel, Grid2 as Grid, IconButton, InputAdornment, LinearProgress, List, ListItemButton, Stack, Step, StepLabel, Stepper, TextField,
+  Typography, useMediaQuery, useTheme,
 } from '@mui/material';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
+import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
+import { LoanList } from './Loans';
 import { Timeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem, TimelineSeparator, timelineItemClasses } from '@mui/lab';
 import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import LocalGasStationRounded from '@mui/icons-material/LocalGasStationRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
@@ -20,7 +26,7 @@ import TrendingDownRounded from '@mui/icons-material/TrendingDownRounded';
 import StickyNote2Rounded from '@mui/icons-material/StickyNote2Rounded';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import VerifiedRounded from '@mui/icons-material/VerifiedRounded';
-import { LOAD_STATUSES, QUALITY_GRADES, UNITS, VEGETABLES, formatDate, today, type Load, type LoadDetail, type LoadStatus } from '@kanakku/shared';
+import { LOAD_STATUSES, LOSS_REASONS, QUALITY_GRADES, UNITS, VEGETABLES, formatDate, formatMoney, today, type Load, type LoadDetail, type LoadStatus } from '@kanakku/shared';
 import { useLoad, useLoads, useSave } from '../api';
 import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
 import { FileBox, type FileBoxHandle } from '../components/FileBox';
@@ -167,6 +173,7 @@ export function LoadView() {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const [u, setU] = useState({ status: '' as string, note: '', driverChanged: false, driver_name: '', driver_phone: '' });
+  const [settling, setSettling] = useState(false);
 
   return (
     <QueryState q={q}>{() => {
@@ -186,11 +193,13 @@ export function LoadView() {
         if (!(await confirm(t('confirmDelete')))) return;
         save.mutate({ path: `/loads/${l.id}`, method: 'DELETE' }, { onSuccess: () => { toast(t('deleted')); nav('/loads', { replace: true }); } });
       };
-      const money = [
-        { k: t('purchase'), v: l.purchase, c: tone.given, i: <PaymentsRounded /> },
-        { k: t('expenses'), v: l.expenses, c: tone.spent, i: <LocalGasStationRounded /> },
-        { k: t('sales'), v: l.sales, c: tone.bill, i: <ReceiptLongRounded />, hint: `${t('paid')}: ₹${l.collected.toLocaleString('en-IN')}` },
-        { k: l.profit >= 0 ? t('profit') : t('loss'), v: Math.abs(l.profit), c: l.profit >= 0 ? tone.received : tone.given, i: l.profit >= 0 ? <TrendingUpRounded /> : <TrendingDownRounded /> },
+      const up = l.profit >= 0;
+      const pl: [string, number, string, React.ReactNode?][] = [
+        [t('sales'), l.sales, tone.bill, `${t('paid')}: ${formatMoney(l.collected)}`],
+        ...(l.written_off ? [[t('badDebt'), -l.written_off, tone.late] as [string, number, string]] : []),
+        [t('purchase'), -l.purchase, tone.given, l.purchases.length ? `${t('paid_out')}: ${formatMoney(l.paid_to_farmers)}` : undefined],
+        [t('expenses'), -l.expenses, tone.spent, Object.keys(l.expenses_by_category).length ? Object.entries(l.expenses_by_category).map(([c, v]) => `${cat(c)} ${formatMoney(v)}`).join(' · ') : undefined],
+        ...(l.interest || l.loans.length ? [[t('interest'), -l.interest, '#0f5f8a'] as [string, number, string]] : []),
       ];
 
       return (
@@ -208,31 +217,73 @@ export function LoadView() {
             </Stepper>
           </CardContent></Card>
 
+          {l.settlement && <SettledBanner l={l} />}
+
           <Grid container spacing={2} sx={{ mt: 0.5 }}>
-            {money.map(m => (
-              <Grid key={m.k} size={{ xs: 6, lg: 3 }}>
-                <Card sx={{ height: '100%' }}><CardContent>
-                  <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1 }}><IconBadge color={m.c} size={32}>{m.i}</IconBadge><Typography variant="body2" color="text.secondary">{m.k}</Typography></Stack>
-                  <Typography sx={{ fontSize: 22, fontWeight: 700, color: m.c }}>₹{m.v.toLocaleString('en-IN')}</Typography>
-                  {m.hint && <Typography variant="caption" color="text.secondary">{m.hint}</Typography>}
-                </CardContent></Card>
-              </Grid>
-            ))}
+            <Grid size={{ xs: 12, md: 7 }}>
+              <Card sx={{ height: '100%' }}><CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
+                <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{t('moneyOfLoad')}</Typography>
+                <Stack spacing={1.25}>
+                  {pl.map(([k, v, c, hint]) => (
+                    <Stack key={k} direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+                      <Box><Typography>{k}</Typography>{hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}</Box>
+                      <Typography sx={{ fontWeight: 700, color: c, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{v < 0 ? '− ' : '+ '}{formatMoney(Math.abs(v))}</Typography>
+                    </Stack>
+                  ))}
+                  <Divider />
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ color: up ? tone.received : tone.given }}>
+                      {up ? <TrendingUpRounded /> : <TrendingDownRounded />}<Typography fontWeight={800} fontSize={18}>{up ? t('netProfit') : t('netLoss')}</Typography>
+                    </Stack>
+                    <Typography sx={{ fontSize: 26, fontWeight: 800, color: up ? tone.received : tone.given }}>{formatMoney(Math.abs(l.profit))}</Typography>
+                  </Stack>
+                </Stack>
+              </CardContent></Card>
+            </Grid>
+            <Grid size={{ xs: 12, md: 5 }}>
+              <Card sx={{ height: '100%' }}><CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
+                <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{t('quantityCheck')}</Typography>
+                {l.qty.bought || l.qty.sold ? (
+                  <Grid container spacing={1.5}>
+                    {[[t('bought'), `${l.qty.bought} ${l.qty.unit}`], [t('sold'), `${l.qty.sold} ${l.qty.unit}`],
+                      [t('wastage'), `${l.qty.wastage} ${l.qty.unit}`, l.qty.wastage > 0 ? tone.late : undefined],
+                      [t('avgBuy'), l.qty.avg_buy ? `${formatMoney(l.qty.avg_buy)}/${l.qty.unit}` : '—'],
+                      [t('avgSell'), l.qty.avg_sell ? `${formatMoney(l.qty.avg_sell)}/${l.qty.unit}` : '—'],
+                      [t('profit') + ' / ' + l.qty.unit, l.qty.avg_buy && l.qty.avg_sell ? formatMoney(l.qty.avg_sell - l.qty.avg_buy) : '—'],
+                    ].map(([k, v, c]) => (
+                      <Grid key={k} size={6}><Typography variant="caption" color="text.secondary">{k}</Typography><Typography fontWeight={700} sx={{ color: c }}>{v}</Typography></Grid>
+                    ))}
+                  </Grid>
+                ) : <Typography variant="body2" color="text.secondary">{t('nothing')}</Typography>}
+              </CardContent></Card>
+            </Grid>
           </Grid>
-          {Object.keys(l.expenses_by_category).length > 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-              {Object.entries(l.expenses_by_category).map(([c, v]) => `${cat(c)}: ₹${v.toLocaleString('en-IN')}`).join('  ·  ')}
-            </Typography>
-          )}
+
           <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', rowGap: 1 }}>
-            <Button variant="contained" sx={{ bgcolor: tone.given }} startIcon={<PaymentsRounded />} component={RouterLink} to={`/new/given?load=${l.id}&returnable=0&cat=goods`}>{t('payGoods')}</Button>
-            <Button variant="contained" sx={{ bgcolor: tone.spent }} startIcon={<LocalGasStationRounded />} component={RouterLink} to={`/new/spent?load=${l.id}`}>{t('addExpense')}</Button>
+            <Button variant="contained" sx={{ bgcolor: tone.spent }} startIcon={<ShoppingBasketRounded />} component={RouterLink} to={`/purchases/new?load=${l.id}`}>{t('buy')}</Button>
             <Button variant="contained" sx={{ bgcolor: tone.bill }} startIcon={<ReceiptLongRounded />} component={RouterLink} to={`/bills/new?load=${l.id}`}>{t('makeBill')}</Button>
+            <Button variant="outlined" startIcon={<LocalGasStationRounded />} component={RouterLink} to={`/new/spent?load=${l.id}`}>{t('addExpense')}</Button>
+            <Button variant="outlined" startIcon={<AccountBalanceRounded />} component={RouterLink} to={`/loans/new?load=${l.id}`}>{t('newLoan')}</Button>
+            {!l.settlement && <Button variant="contained" color="primary" startIcon={<TaskAltRounded />} onClick={() => setSettling(true)}>{t('settle')}</Button>}
           </Stack>
+          <SettleDialog open={settling} onClose={() => setSettling(false)} l={l} />
 
           <Grid container spacing={3} sx={{ mt: 1 }}>
             <Grid size={{ xs: 12, md: 7 }}>
-              <SectionTitle>{t('moneyOfLoad')}</SectionTitle>
+              {l.purchases.length > 0 && <>
+                <SectionTitle>{t('purchases')}</SectionTitle>
+                <Card><List disablePadding>{l.purchases.map((p, i) => (
+                  <Box key={p.id}>{i > 0 && <Divider component="li" />}
+                    <ListItemButton component={RouterLink} to={`/purchases/${p.id}`} sx={{ px: 2, py: 1.5, gap: 2, borderRadius: 0 }}>
+                      <IconBadge color={tone.spent} size={40}><ShoppingBasketRounded /></IconBadge>
+                      <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={600} noWrap>{p.purchase_no} · {p.party_name}</Typography>
+                        <Typography variant="body2" color="text.secondary" noWrap>{p.items.map(it => `${it.qty} ${it.unit} @ ${formatMoney(it.rate)}`).join(', ')}</Typography></Box>
+                      <Stack alignItems="flex-end" spacing={0.5}><Money value={p.total} color="spent" /><StatusChip info={p} paidLabel /></Stack>
+                    </ListItemButton>
+                  </Box>))}</List></Card>
+              </>}
+              {l.loans.length > 0 && <><SectionTitle>{t('loans')}</SectionTitle><LoanList loans={l.loans} /></>}
+              <SectionTitle>{t('entries')}</SectionTitle>
               <Stack spacing={2}>
                 <EntryList entries={l.entries} />
                 {l.bills.length > 0 && (
@@ -304,5 +355,90 @@ export function LoadView() {
         </>
       );
     }}</QueryState>
+  );
+}
+
+// ---------- Settlement ----------
+function SettleDialog({ open, onClose, l }: { open: boolean; onClose: () => void; l: LoadDetail }) {
+  const { t } = useLabels();
+  const toast = useToast();
+  const save = useSave();
+  const [shares, setShares] = useState<{ name: string; percent: string }[]>([]);
+  const [reason, setReason] = useState('');
+  const [bearer, setBearer] = useState('');
+  const [notes, setNotes] = useState('');
+  const up = l.profit >= 0;
+  const buyersOwe = l.bills.reduce((s, b) => s + (b.pending || 0), 0);
+  const oweFarmers = l.purchases.reduce((s, p) => s + (p.pending || 0), 0);
+  const loanDue = l.loans.reduce((s, x) => s + x.calc.total_due, 0);
+  const open_ = [[t('buyersStillOwe'), buyersOwe], [t('weStillOweFarmers'), oweFarmers], [t('loanStillDue'), loanDue]].filter(([, v]) => (v as number) > 0.005) as [string, number][];
+  const pctTotal = shares.reduce((s, x) => s + (Number(x.percent) || 0), 0);
+
+  const submit = () => save.mutate({ path: `/loads/${l.id}/settle`, body: { shares, loss_reason: reason, loss_bearer: bearer, notes } }, {
+    onSuccess: () => { toast(t('loadSettled')); onClose(); },
+    onError: e => toast(e.message, 'error'),
+  });
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><TaskAltRounded color="primary" />{t('settleTitle')}</DialogTitle>
+      <DialogContent sx={{ display: 'grid', gap: 2.5 }}>
+        <Typography color="text.secondary">{t('settleHelp')}</Typography>
+        <Card variant="outlined" sx={{ bgcolor: up ? '#f3faf6' : '#fff6f5' }}><CardContent>
+          <Typography variant="body2" color="text.secondary">{up ? t('netProfit') : t('netLoss')}</Typography>
+          <Typography sx={{ fontSize: 30, fontWeight: 800, color: up ? tone.received : tone.given }}>{formatMoney(Math.abs(l.profit))}</Typography>
+        </CardContent></Card>
+        {open_.length > 0 && (
+          <Alert severity="warning">
+            <Typography fontWeight={700} sx={{ mb: 0.5 }}>{t('beforeSettle')}</Typography>
+            {open_.map(([k, v]) => <div key={k}>{k}: <b>{formatMoney(v)}</b></div>)}
+          </Alert>
+        )}
+        {up ? (
+          <Box>
+            <FieldLabel>{t('shares')}</FieldLabel>
+            <Stack spacing={1.25}>
+              {shares.map((s, i) => (
+                <Stack key={i} direction="row" spacing={1.25} alignItems="center">
+                  <TextField size="small" label={t('name')} value={s.name} onChange={e => setShares(a => a.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} sx={{ flex: 2 }} />
+                  <TextField size="small" label={t('sharePercent')} type="number" value={s.percent} onChange={e => setShares(a => a.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)))} sx={{ flex: 1 }}
+                    InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
+                  <Typography sx={{ minWidth: 90, textAlign: 'right', fontWeight: 700 }}>{formatMoney((l.profit * (Number(s.percent) || 0)) / 100)}</Typography>
+                  <IconButton onClick={() => setShares(a => a.filter((_, j) => j !== i))}><CloseRounded /></IconButton>
+                </Stack>
+              ))}
+            </Stack>
+            <Button startIcon={<AddRounded />} onClick={() => setShares(a => [...a, { name: '', percent: a.length ? '' : '50' }])} sx={{ mt: 1 }}>{t('addShare')}</Button>
+            {pctTotal > 100 && <Typography color="error" variant="body2">{t('sharePercent')}: {pctTotal}%</Typography>}
+          </Box>
+        ) : (
+          <>
+            <Box><FieldLabel required>{t('lossReason')}</FieldLabel>
+              <ChoiceGroup value={reason} onChange={setReason} color={tone.given} options={LOSS_REASONS.map(r => ({ value: r, label: t('lr_' + r) }))} /></Box>
+            <TextField label={t('lossBearer')} value={bearer} onChange={e => setBearer(e.target.value)} />
+          </>
+        )}
+        <TextField label={t('notes')} multiline minRows={2} value={notes} onChange={e => setNotes(e.target.value)} />
+      </DialogContent>
+      <DialogActions sx={{ p: 2.5 }}>
+        <Button onClick={onClose}>{t('cancel')}</Button>
+        <Button variant="contained" size="large" startIcon={<TaskAltRounded />} onClick={submit} disabled={save.isPending || (!up && !reason) || pctTotal > 100}>{t('settle')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function SettledBanner({ l }: { l: LoadDetail }) {
+  const { t } = useLabels();
+  const save = useSave();
+  const s = l.settlement!;
+  const up = s.profit >= 0;
+  return (
+    <Alert severity={up ? 'success' : 'warning'} icon={<TaskAltRounded />} sx={{ mt: 2 }}
+      action={<Button color="inherit" size="small" startIcon={<LockOpenRounded />} onClick={() => save.mutate({ path: `/loads/${l.id}/settle`, method: 'DELETE' })}>{t('reopen')}</Button>}>
+      <Typography fontWeight={700}>{t('settledOn', { d: formatDate(s.settled_at) })} · {up ? t('netProfit') : t('netLoss')} {formatMoney(Math.abs(s.profit))}</Typography>
+      {s.shares.length > 0 && <div>{s.shares.map(x => `${x.name} ${x.percent}% = ${formatMoney(x.amount)}`).join(' · ')}</div>}
+      {s.loss_reason && <div>{t('reason')}: {t('lr_' + s.loss_reason)}{s.loss_bearer ? ` · ${t('borneBy')}: ${s.loss_bearer}` : ''}</div>}
+      {s.notes && <div>{s.notes}</div>}
+    </Alert>
   );
 }

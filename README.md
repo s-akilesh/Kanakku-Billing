@@ -15,6 +15,10 @@ All data stays on this PC in `data/` (`billing.db` + `uploads/`). Use **Settings
 - **Bills**: items, extra charges, discount, money received now, printable invoice with amount in words.
 - **To Collect**: everyone who owes money, late ones highlighted, with Call and Money-received buttons.
 - **People**: account ledger with running balance for each person.
+- **Buy from Farmer (purchase bills)**: different farmers and rates per load, deductions (commission, coolie, weight loss), deduct the farmer's advance, part payments, and a **We must pay** list.
+- **Loans**: bank, private and partner money with monthly or yearly interest (simple interest, accrued daily; repayments pay interest first). Link a loan to a load so its interest counts as that load's cost.
+- **Load P&L and settlement**: sales − bad debt − goods cost − expenses − interest = net profit/loss, a quantity check (bought vs sold, wastage, average buy/sell rate), then settle the load with partner profit shares or a loss reason.
+- **Bad debt write-off** on a sale bill when a buyer will not pay.
 
 ## Tech stack
 | Layer | Choice |

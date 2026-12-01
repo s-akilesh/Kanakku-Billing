@@ -1,7 +1,7 @@
 export const ENTRY_TYPES = ['given', 'received', 'spent'] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
-export const PARTY_ROLES = ['farmer', 'buyer', 'driver', 'agent', 'other'] as const;
+export const PARTY_ROLES = ['farmer', 'buyer', 'driver', 'agent', 'lender', 'other'] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
 
 export const LOAD_STATUSES = ['bought', 'quality', 'loaded', 'onway', 'delivered', 'closed'] as const;
@@ -16,7 +16,15 @@ export const UNITS = ['kg', 'ton', 'bag', 'box', 'crate', 'nos'] as const;
 export const QUALITY_GRADES = ['A', 'B', 'C', 'Mixed'] as const;
 export const VEGETABLES = ['Onion', 'Tomato', 'Potato', 'Cabbage', 'Carrot', 'Beans', 'Brinjal', 'Drumstick', 'Banana', 'Chilli', 'Beetroot', 'Cauliflower'];
 
-export const ATTACHMENT_OWNERS = ['entry', 'load', 'bill', 'party'] as const;
+/** Deductions taken from a farmer's purchase bill. */
+export const PURCHASE_DEDUCTIONS = ['commission', 'coolie', 'weight_loss', 'other'] as const;
+export const LOAN_KINDS = ['bank', 'private', 'partner'] as const;
+export type LoanKind = (typeof LOAN_KINDS)[number];
+export const RATE_PERIODS = ['month', 'year'] as const;
+export type RatePeriod = (typeof RATE_PERIODS)[number];
+export const LOSS_REASONS = ['price_drop', 'spoilage', 'rejection', 'transport', 'bad_debt', 'other'] as const;
+
+export const ATTACHMENT_OWNERS = ['entry', 'load', 'bill', 'party', 'purchase', 'loan'] as const;
 export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number];
 
 export const DEFAULT_SETTINGS = {
@@ -28,6 +36,10 @@ export const DEFAULT_SETTINGS = {
   next_bill_no: '1',
   load_prefix: 'L-',
   next_load_no: '1',
+  purchase_prefix: 'P-',
+  next_purchase_no: '1',
+  loan_prefix: 'LN-',
+  next_loan_no: '1',
   bill_footer: 'Thank you! / நன்றி!',
 };
 export type Settings = typeof DEFAULT_SETTINGS;

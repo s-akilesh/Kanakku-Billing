@@ -39,7 +39,32 @@ CREATE INDEX IF NOT EXISTS ix_entries_party ON entries(party_id);
 CREATE INDEX IF NOT EXISTS ix_entries_load ON entries(load_id);
 CREATE INDEX IF NOT EXISTS ix_bills_party ON bills(party_id);
 CREATE INDEX IF NOT EXISTS ix_att_owner ON attachments(owner_type, owner_id);
+CREATE TABLE IF NOT EXISTS purchases(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, purchase_no TEXT, date TEXT NOT NULL, party_id INTEGER NOT NULL,
+  load_id INTEGER, due_date TEXT, items TEXT, deductions TEXT, gross REAL NOT NULL, total REAL NOT NULL,
+  notes TEXT, created_at TEXT DEFAULT ${NOW});
+CREATE INDEX IF NOT EXISTS ix_purchases_party ON purchases(party_id);
+CREATE INDEX IF NOT EXISTS ix_purchases_load ON purchases(load_id);
+CREATE TABLE IF NOT EXISTS loans(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, loan_no TEXT, party_id INTEGER NOT NULL, kind TEXT NOT NULL,
+  principal REAL NOT NULL, interest_rate REAL DEFAULT 0, rate_period TEXT DEFAULT 'month', date TEXT NOT NULL,
+  due_date TEXT, load_id INTEGER, notes TEXT, status TEXT DEFAULT 'open', created_at TEXT DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS loan_payments(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL, date TEXT NOT NULL, amount REAL NOT NULL,
+  mode TEXT, notes TEXT, created_at TEXT DEFAULT ${NOW});
 `);
+
+// Add columns to tables created by older versions.
+function addColumn(table: string, column: string, def: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some(c => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+}
+addColumn('bills', 'written_off', 'REAL DEFAULT 0');
+addColumn('bills', 'write_off_note', 'TEXT');
+addColumn('loads', 'settled_at', 'TEXT');
+addColumn('loads', 'settlement', 'TEXT');
+// Entries created automatically for another record (e.g. advance adjusted in purchase P-3 → 'purchase:3').
+addColumn('entries', 'link', 'TEXT');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) db.prepare('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)').run(k, v);
 
 type Param = string | number | null;
@@ -71,5 +96,5 @@ export class HttpError extends Error {
 }
 export const bad = (msg: string) => new HttpError(400, msg);
 export const notFound = () => new HttpError(404, 'Not found');
-export const exists = (table: 'parties' | 'loads' | 'bills' | 'entries', id: number | null) =>
+export const exists = (table: 'parties' | 'loads' | 'bills' | 'entries' | 'purchases' | 'loans', id: number | null) =>
   id != null && !!get(`SELECT id FROM ${table} WHERE id=?`, id);

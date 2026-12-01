@@ -15,7 +15,8 @@ import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import {
   ENTRY_TYPES, GIVEN_CATEGORIES, PAY_MODES, SPENT_CATEGORIES, formatDate, today, type Entry, type EntryType,
 } from '@kanakku/shared';
-import { useDues, useEntries, useEntry, useLoads, useSave } from '../api';
+import { useDues, useEntries, useEntry, useLoads, usePayables, useSave } from '../api';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
 import { ChoiceGroup, DetailRows, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox, type FileBoxHandle } from '../components/FileBox';
@@ -80,6 +81,12 @@ function EntryFormInner({ type, id, initial, loads, againstLabel }: {
   const [tried, setTried] = useState(false);
   const set = <K extends keyof EntryState>(k: K, v: EntryState[K]) => setF(s => ({ ...s, [k]: v }));
   const dues = useDues({ party: type === 'received' ? f.party_id : null });
+  const payables = usePayables({ party: type === 'given' ? f.party_id : null });
+  const forPurchase = type === 'given' && f.against.startsWith('purchase:');
+  const pickPurchase = (v: string) => {
+    const d = payables.data?.find(x => `purchase:${x.id}` === v);
+    setF(s => ({ ...s, against: v, ...(v ? { returnable: '0', category: 'goods' } : {}), amount: d && !s.amount ? String(d.pending) : s.amount }));
+  };
   const color = tone[TYPE_TONE[type]];
   const cats = type === 'given' ? GIVEN_CATEGORIES : SPENT_CATEGORIES;
   const loadOpts = loads.filter(l => l.status !== 'closed' || String(l.id) === f.load_id);
@@ -124,12 +131,21 @@ function EntryFormInner({ type, id, initial, loads, againstLabel }: {
           <Box><FieldLabel>{t('against')}</FieldLabel><ChoiceGroup value={f.against} onChange={pickAgainst} options={againstOpts} color={color} /></Box>
         )}
 
-        {type !== 'received' && (
+        {type === 'given' && f.party_id && (!!payables.data?.length || forPurchase) && (
+          <Box><FieldLabel>{t('whichPurchase')}</FieldLabel>
+            <ChoiceGroup value={f.against} onChange={pickPurchase} color={tone.spent} options={[
+              { value: '', label: t('noBill') },
+              ...(payables.data || []).map(d => ({ value: `purchase:${d.id}`, label: `${d.label} · ${formatDate(d.date)} — ₹${d.pending.toLocaleString('en-IN')}`, icon: <ShoppingBasketRounded fontSize="small" /> })),
+              ...(forPurchase && !payables.data?.some(d => `purchase:${d.id}` === f.against) ? [{ value: f.against, label: againstLabel || f.against }] : []),
+            ]} /></Box>
+        )}
+
+        {type !== 'received' && !forPurchase && (
           <Box><FieldLabel>{t('category')}</FieldLabel>
             <ChoiceGroup value={f.category} onChange={pickCategory} options={cats.map(c => ({ value: c, label: cat(c) }))} color={color} /></Box>
         )}
 
-        {type === 'given' && (
+        {type === 'given' && !forPurchase && (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} alignItems={{ sm: 'flex-end' }}>
             <Box><FieldLabel>{t('willReturn')}</FieldLabel>
               <ChoiceGroup value={f.returnable} onChange={v => set('returnable', v)} wrap={false}
@@ -183,10 +199,12 @@ export function EntryView() {
       if (e.category) rows.push([t('category'), cat(e.category)]);
       if (e.purpose) rows.push([t('forWhat'), e.purpose]);
       if (e.load_no) rows.push([t('load'), <RouterLink to={`/loads/${e.load_id}`}>{e.load_no} · {e.load_goods}</RouterLink>]);
-      if (e.mode) rows.push([t('mode'), t(e.mode)]);
+      if (e.mode && e.mode !== 'adjust') rows.push([t('mode'), t(e.mode)]);
       if (e.type === 'given') rows.push([t('willReturn'), e.returnable ? t('yes') : t('no')]);
       if (due) rows.push([t('due'), e.due_date ? formatDate(e.due_date) : t('noDueDate')]);
-      if (e.against_type) rows.push([t('against'), <RouterLink to={`/${e.against_type === 'bill' ? 'bills' : 'entries'}/${e.against_id}`}>{e.against_label}</RouterLink>]);
+      if (e.against_type) rows.push([e.against_type === 'purchase' ? t('whichPurchase') : t('against'),
+        <RouterLink to={`/${{ bill: 'bills', purchase: 'purchases', entry: 'entries' }[e.against_type]}/${e.against_id}`}>{e.against_label}</RouterLink>]);
+      if (e.mode === 'adjust') rows.push([t('mode'), t('adjustAdvance')]);
       if (e.notes) rows.push([t('notes'), e.notes]);
 
       return (

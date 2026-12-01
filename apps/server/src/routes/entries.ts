@@ -13,11 +13,18 @@ function entryFields(body: unknown, forceType?: string) {
   if (e.party_id != null && !exists('parties', e.party_id)) throw bad('Person not found');
   if (e.load_id != null && !exists('loads', e.load_id)) throw bad('Load not found');
   let against_type: string | null = null, against_id: number | null = null;
-  if (e.type === 'received' && e.against) {
+  if (e.against) {
     const [k, i] = e.against.split(':');
-    if ((k === 'entry' || k === 'bill') && isInt(i)) { against_type = k; against_id = Number(i); }
+    // Received money settles an advance or a sale bill; given money can pay a farmer's purchase bill.
+    const ok = e.type === 'received' ? k === 'entry' || k === 'bill' : e.type === 'given' && k === 'purchase';
+    if (ok && isInt(i)) { against_type = k; against_id = Number(i); }
   }
-  const returnable = e.type === 'given' && e.returnable !== 0 ? 1 : 0;
+  if (against_type === 'purchase') {
+    const p = get('SELECT party_id FROM purchases WHERE id=?', against_id);
+    if (!p) throw bad('Purchase bill not found');
+    if (p.party_id !== e.party_id) throw bad('That purchase bill belongs to another person');
+  }
+  const returnable = e.type === 'given' && e.returnable !== 0 && against_type !== 'purchase' ? 1 : 0;
   return {
     date: e.date || today(), type: e.type, party_id: e.party_id, load_id: e.load_id, amount: e.amount!,
     purpose: e.purpose, category: e.category, returnable, due_date: returnable ? e.due_date : null,
@@ -47,6 +54,7 @@ export default async function entries(app: FastifyInstance) {
     if (!e) throw notFound();
     const [d] = decorateEntries([e]);
     if (d.against_type === 'bill') d.against_label = get('SELECT bill_no FROM bills WHERE id=?', d.against_id)?.bill_no;
+    if (d.against_type === 'purchase') d.against_label = get('SELECT purchase_no FROM purchases WHERE id=?', d.against_id)?.purchase_no;
     if (d.against_type === 'entry') d.against_label = get('SELECT COALESCE(purpose, category, date) AS l FROM entries WHERE id=?', d.against_id)?.l;
     d.receipts = d.type === 'given' && d.returnable
       ? all(`SELECT id, date, amount, mode FROM entries WHERE type='received' AND against_type='entry' AND against_id=? ORDER BY date`, d.id) : [];

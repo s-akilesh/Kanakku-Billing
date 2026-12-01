@@ -10,6 +10,7 @@ import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
 import { ALL_CATEGORIES, formatDate, type DueItem, type Entry, type EntryType } from '@kanakku/shared';
 import { tone } from '../theme';
 import { EmptyState, IconBadge, Money, StatusChip } from './ui';
@@ -23,7 +24,9 @@ export function useLabels() {
   const { t } = useTranslation();
   const cat = (c?: string | null) => (c ? t('c_' + c) : '');
   const dueLabel = (d: Pick<DueItem, 'kind' | 'label'>) =>
-    d.kind === 'bill' ? `${t('billNo')} ${d.label}` : d.label && ALL_CATEGORIES.has(d.label) ? cat(d.label) : d.label || t('givenTitle');
+    d.kind === 'bill' ? `${t('billNo')} ${d.label}`
+      : d.kind === 'purchase' ? `${t('purchaseNo')} ${d.label}`
+        : d.label && ALL_CATEGORIES.has(d.label) ? cat(d.label) : d.label || t('givenTitle');
   return { t, cat, dueLabel };
 }
 
@@ -70,22 +73,27 @@ export function DueList({ items, hideParty }: { items: DueItem[]; hideParty?: bo
             {i > 0 && <Divider component="li" />}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ px: 2, py: 1.75 }} alignItems={{ sm: 'center' }}>
               <Stack direction="row" spacing={2} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
-                <IconBadge color={d.kind === 'bill' ? tone.bill : tone.given} size={40}>{d.kind === 'bill' ? <ReceiptLongRounded /> : <PaymentsRounded />}</IconBadge>
+                <IconBadge color={d.kind === 'bill' ? tone.bill : d.kind === 'purchase' ? tone.spent : tone.given} size={40}>
+                  {d.kind === 'bill' ? <ReceiptLongRounded /> : d.kind === 'purchase' ? <ShoppingBasketRounded /> : <PaymentsRounded />}
+                </IconBadge>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography fontWeight={600} component={RouterLink} to={`/${d.kind === 'bill' ? 'bills' : 'entries'}/${d.id}`} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                  <Typography fontWeight={600} component={RouterLink} to={`/${{ bill: 'bills', purchase: 'purchases', entry: 'entries' }[d.kind]}/${d.id}`} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                     {hideParty ? dueLabel(d) : d.party_name}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" noWrap>
                     {!hideParty && `${dueLabel(d)} · `}{t('due')}: {d.due_date ? formatDate(d.due_date) : t('noDueDate')}
                   </Typography>
-                  <Box sx={{ mt: 0.5 }}><StatusChip info={d} /></Box>
+                  <Box sx={{ mt: 0.5 }}><StatusChip info={d} paidLabel={d.kind === 'purchase'} /></Box>
                 </Box>
               </Stack>
               <Stack direction="row" spacing={1} alignItems="center" justifyContent="flex-end">
-                <Money value={d.pending} color="given" size={18} />
+                <Money value={d.pending} color={d.kind === 'purchase' ? 'spent' : 'given'} size={18} />
                 {!hideParty && d.party_phone && <Button size="small" variant="outlined" startIcon={<CallRounded />} href={`tel:${d.party_phone}`}>{t('call')}</Button>}
-                <Button size="small" variant="contained" color="success" startIcon={<SouthWestRounded />} component={RouterLink}
-                  to={`/new/received?party=${d.party_id}&against=${d.kind}:${d.id}&amount=${d.pending}`}>{t('collect')}</Button>
+                {d.kind === 'purchase'
+                  ? <Button size="small" variant="contained" color="warning" startIcon={<NorthEastRounded />} component={RouterLink}
+                      to={`/new/given?party=${d.party_id}&against=purchase:${d.id}&amount=${d.pending}&returnable=0&cat=goods`}>{t('payNow')}</Button>
+                  : <Button size="small" variant="contained" color="success" startIcon={<SouthWestRounded />} component={RouterLink}
+                      to={`/new/received?party=${d.party_id}&against=${d.kind}:${d.id}&amount=${d.pending}`}>{t('collect')}</Button>}
               </Stack>
             </Stack>
           </Box>

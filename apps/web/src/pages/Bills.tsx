@@ -12,6 +12,9 @@ import PrintRounded from '@mui/icons-material/PrintRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
+import BlockRounded from '@mui/icons-material/BlockRounded';
+import UndoRounded from '@mui/icons-material/UndoRounded';
+import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { PAY_MODES, UNITS, VEGETABLES, amountInWords, formatDate, formatMoney, round2, today, type Bill } from '@kanakku/shared';
 import { useBill, useBills, useLoads, useSave, useSettings } from '../api';
 import { ChoiceGroup, EmptyState, FieldLabel, IconBadge, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
@@ -185,6 +188,7 @@ export function BillView() {
   const toast = useToast();
   const confirm = useConfirm();
   const del = useSave();
+  const [wo, setWo] = useState<{ note: string } | null>(null);
 
   return (
     <QueryState q={q}>{() => {
@@ -205,8 +209,24 @@ export function BillView() {
               {(b.pending || 0) > 0 && <Button variant="contained" color="success" startIcon={<SouthWestRounded />} component={RouterLink}
                 to={`/new/received?party=${b.party_id}&against=bill:${b.id}&amount=${b.pending}`}>{t('collect')}</Button>}
               <Button variant="outlined" startIcon={<EditRounded />} component={RouterLink} to={`/bills/${b.id}/edit`}>{t('edit')}</Button>
+              {(b.pending || 0) > 0 && <Button variant="outlined" color="inherit" startIcon={<BlockRounded />} onClick={() => setWo({ note: '' })}>{t('writeOff')}</Button>}
+              {b.written_off > 0 && <Button variant="outlined" color="inherit" startIcon={<UndoRounded />}
+                onClick={() => del.mutate({ path: `/bills/${b.id}/writeoff`, body: { amount: 0 } }, { onSuccess: () => toast(t('saved')) })}>{t('undoWriteOff')}</Button>}
               <Button variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={remove}>{t('delete')}</Button>
             </>} />
+          <Dialog open={!!wo} onClose={() => setWo(null)} fullWidth maxWidth="xs">
+            <DialogTitle>{t('writeOffTitle')}</DialogTitle>
+            <DialogContent sx={{ display: 'grid', gap: 2 }}>
+              <Typography color="text.secondary">{t('writeOffHelp')}</Typography>
+              <Money value={b.pending} color="given" size={28} />
+              <TextField label={t('reason')} value={wo?.note || ''} onChange={e => setWo({ note: e.target.value })} />
+            </DialogContent>
+            <DialogActions sx={{ p: 2 }}>
+              <Button onClick={() => setWo(null)}>{t('cancel')}</Button>
+              <Button variant="contained" color="error" startIcon={<BlockRounded />}
+                onClick={() => del.mutate({ path: `/bills/${b.id}/writeoff`, body: { note: wo?.note } }, { onSuccess: () => { toast(t('saved')); setWo(null); }, onError: e => toast(e.message, 'error') })}>{t('writeOff')}</Button>
+            </DialogActions>
+          </Dialog>
 
           <Card sx={{ maxWidth: 860, mx: 'auto', '@media print': { border: 0, maxWidth: 'none' } }}>
             <Box sx={{ height: 8, bgcolor: 'primary.main', '@media print': { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } }} />
@@ -268,8 +288,10 @@ export function BillView() {
                   ))}
                   <Divider />
                   <Stack direction="row" justifyContent="space-between" alignItems="baseline"><Typography fontWeight={700}>{t('total')}</Typography><Typography fontSize={24} fontWeight={800}>{formatMoney(b.total)}</Typography></Stack>
-                  {!!b.paid && <>
+                  {(!!b.paid || b.written_off > 0) && <>
                     <Stack direction="row" justifyContent="space-between"><Typography color="text.secondary">{t('paid')}</Typography><Typography color={tone.received}>{formatMoney(b.paid)}</Typography></Stack>
+                    {b.written_off > 0 && <Stack direction="row" justifyContent="space-between" className="no-print">
+                      <Typography color="text.secondary">{t('writtenOff')}{b.write_off_note ? ` (${b.write_off_note})` : ''}</Typography><Typography color="text.secondary">{formatMoney(b.written_off)}</Typography></Stack>}
                     <Stack direction="row" justifyContent="space-between"><Typography fontWeight={700}>{t('balanceDue')}</Typography><Typography fontWeight={700} color={tone.given}>{formatMoney(b.pending)}</Typography></Stack>
                   </>}
                 </Box>

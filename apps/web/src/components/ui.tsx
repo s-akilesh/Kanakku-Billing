@@ -12,6 +12,7 @@ import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
 import HourglassBottomRounded from '@mui/icons-material/HourglassBottomRounded';
 import TimelapseRounded from '@mui/icons-material/TimelapseRounded';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
+import BlockRounded from '@mui/icons-material/BlockRounded';
 import { formatMoney, type PayInfo } from '@kanakku/shared';
 import { tone, type Tone } from '../theme';
 
@@ -85,7 +86,8 @@ export const Money = ({ value, color, sign, size }: { value?: number | null; col
   </Box>
 );
 
-export function StatusChip({ info }: { info: PayInfo }) {
+/** paidLabel: show "Paid" instead of "Fully received" (for money we pay out). */
+export function StatusChip({ info, paidLabel }: { info: PayInfo; paidLabel?: boolean }) {
   const { t } = useTranslation();
   if (!info.status) return null;
   if (info.overdue) return <Chip size="small" icon={<ScheduleRounded />} label={t('daysLate', { n: info.days_late })} sx={{ bgcolor: alpha(tone.late, 0.1), color: tone.late, '& .MuiChip-icon': { color: tone.late } }} />;
@@ -93,8 +95,10 @@ export function StatusChip({ info }: { info: PayInfo }) {
     pending: { c: tone.spent, i: <HourglassBottomRounded /> },
     partial: { c: tone.load, i: <TimelapseRounded /> },
     collected: { c: tone.received, i: <CheckCircleRounded /> },
+    written_off: { c: '#6b7280', i: <BlockRounded /> },
   }[info.status];
-  return <Chip size="small" icon={map.i} label={t(info.status)} sx={{ bgcolor: alpha(map.c, 0.1), color: map.c, '& .MuiChip-icon': { color: map.c } }} />;
+  const label = paidLabel && info.status === 'collected' ? t('paid_out') : paidLabel && info.status === 'partial' ? t('partPaid') : t(info.status);
+  return <Chip size="small" icon={map.i} label={label} sx={{ bgcolor: alpha(map.c, 0.1), color: map.c, '& .MuiChip-icon': { color: map.c } }} />;
 }
 
 export const initials = (name?: string | null) =>

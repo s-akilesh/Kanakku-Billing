@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ENTRY_TYPES, LOAD_STATUSES, PARTY_ROLES } from './constants';
+import { ENTRY_TYPES, LOAD_STATUSES, LOAN_KINDS, PARTY_ROLES, RATE_PERIODS } from './constants';
 
 // Lenient input helpers: empty values become null, numbers may arrive as strings.
 const blank = (v: unknown) => v == null || String(v).trim() === '';
@@ -84,3 +84,51 @@ export const billInput = z.object({
   mode: optStr.default(null),
 });
 export type BillInput = z.input<typeof billInput>;
+
+/** Farmer purchase bill: items bought, deductions taken, advance adjusted, money paid now. */
+export const purchaseInput = z.object({
+  party_id: optId.refine(v => v != null, 'Please select the farmer'),
+  load_id: optId.default(null),
+  date: optDate.default(null),
+  due_date: optDate.default(null),
+  items: z.array(billItemInput).default([]),
+  deductions: z.array(billChargeInput).default([]),
+  notes: optStr.default(null),
+  advance_adjust: money('Advance adjusted').transform(v => v ?? 0).default(0),
+  paid_now: money('Money paid').transform(v => v ?? 0).default(0),
+  mode: optStr.default(null),
+});
+export type PurchaseInput = z.input<typeof purchaseInput>;
+
+export const loanInput = z.object({
+  party_id: optId.refine(v => v != null, 'Please select the lender'),
+  kind: z.preprocess(v => ((LOAN_KINDS as readonly string[]).includes(String(v)) ? v : 'private'), z.enum(LOAN_KINDS)),
+  principal: money('Loan amount').refine(v => v != null && v > 0, 'Loan amount must be more than 0'),
+  interest_rate: money('Interest rate').transform(v => v ?? 0).default(0),
+  rate_period: z.preprocess(v => ((RATE_PERIODS as readonly string[]).includes(String(v)) ? v : 'month'), z.enum(RATE_PERIODS)),
+  date: optDate.default(null),
+  due_date: optDate.default(null),
+  load_id: optId.default(null),
+  notes: optStr.default(null),
+});
+export type LoanInput = z.input<typeof loanInput>;
+
+export const loanPaymentInput = z.object({
+  amount: money('Amount').refine(v => v != null && v > 0, 'Amount must be more than 0'),
+  date: optDate.default(null),
+  mode: optStr.default(null),
+  notes: optStr.default(null),
+});
+
+export const writeOffInput = z.object({
+  amount: money('Amount').default(null),
+  note: optStr.default(null),
+});
+
+export const settleInput = z.object({
+  shares: z.array(z.object({ name: optStr.transform(v => v ?? ''), percent: money('Share %').transform(v => v ?? 0) })).default([]),
+  loss_reason: optStr.default(null),
+  loss_bearer: optStr.default(null),
+  notes: optStr.default(null),
+});
+export type SettleInput = z.input<typeof settleInput>;
