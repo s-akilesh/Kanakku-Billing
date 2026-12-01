@@ -1,0 +1,47 @@
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AppShell } from './layout/AppShell';
+import { Home } from './pages/Home';
+import { EntryForm, EntryView, EntriesPage } from './pages/Entries';
+import { PeoplePage, PersonForm, PersonPage } from './pages/People';
+import { DuesPage } from './pages/Dues';
+import { LoadForm, LoadsPage, LoadView } from './pages/Loads';
+import { BillForm, BillsPage, BillView } from './pages/Bills';
+import { SettingsPage } from './pages/Settings';
+
+function ScrollTop() {
+  const { pathname } = useLocation();
+  // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+export function App() {
+  return (
+    <AppShell>
+      <ScrollTop />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/new/:type" element={<EntryForm />} />
+        <Route path="/entries" element={<EntriesPage />} />
+        <Route path="/entries/:id" element={<EntryView />} />
+        <Route path="/entries/:id/edit" element={<EntryForm />} />
+        <Route path="/people" element={<PeoplePage />} />
+        <Route path="/people/new" element={<PersonForm />} />
+        <Route path="/people/:id" element={<PersonPage />} />
+        <Route path="/people/:id/edit" element={<PersonForm />} />
+        <Route path="/dues" element={<DuesPage />} />
+        <Route path="/loads" element={<LoadsPage />} />
+        <Route path="/loads/new" element={<LoadForm />} />
+        <Route path="/loads/:id" element={<LoadView />} />
+        <Route path="/loads/:id/edit" element={<LoadForm />} />
+        <Route path="/bills" element={<BillsPage />} />
+        <Route path="/bills/new" element={<BillForm />} />
+        <Route path="/bills/:id" element={<BillView />} />
+        <Route path="/bills/:id/edit" element={<BillForm />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
+  );
+}

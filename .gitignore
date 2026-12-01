@@ -1,0 +1,17 @@
+# Business data: never commit (backups go to pen drive / Drive)
+data/
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs / OS / editor
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Claude settings (personal)
+.claude/settings.local.json

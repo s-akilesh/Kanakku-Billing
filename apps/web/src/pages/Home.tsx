@@ -1,0 +1,74 @@
+import { Link as RouterLink } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Box, Button, Grid2 as Grid, Typography } from '@mui/material';
+import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
+import SavingsRounded from '@mui/icons-material/SavingsRounded';
+import LocalGasStationRounded from '@mui/icons-material/LocalGasStationRounded';
+import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
+import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
+import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
+import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
+import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import { formatMoney } from '@kanakku/shared';
+import { useSettings, useSummary } from '../api';
+import { ActionCard, QueryState, SectionTitle, StatCard } from '../components/ui';
+import { EntryList } from '../components/lists';
+import { tone } from '../theme';
+
+export function Home() {
+  const { t, i18n } = useTranslation();
+  const summary = useSummary();
+  const settings = useSettings();
+  const now = new Date().toLocaleDateString(i18n.language === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const actions = [
+    { to: '/new/given', icon: <PaymentsRounded />, title: t('gave'), sub: t('gaveSub'), color: tone.given },
+    { to: '/new/received', icon: <SavingsRounded />, title: t('got'), sub: t('gotSub'), color: tone.received },
+    { to: '/new/spent', icon: <LocalGasStationRounded />, title: t('spent'), sub: t('spentSub'), color: tone.spent },
+    { to: '/loads/new', icon: <LocalShippingRounded />, title: t('newLoad'), sub: t('newLoadSub'), color: tone.load },
+    { to: '/bills/new', icon: <ReceiptLongRounded />, title: t('makeBill'), sub: t('makeBillSub'), color: tone.bill },
+    { to: '/dues', icon: <AccountBalanceWalletRounded />, title: t('toCollect'), sub: t('toCollectSub'), color: tone.dues },
+  ];
+
+  return (
+    <>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="body2" color="text.secondary">{now}</Typography>
+        <Typography variant="h4" component="h1" sx={{ fontSize: { xs: 26, md: 32 } }}>{settings.data?.business_name || t('appName')}</Typography>
+      </Box>
+
+      <Grid container spacing={2}>
+        {actions.map(a => <Grid key={a.to} size={{ xs: 12, sm: 6, lg: 4 }}><ActionCard {...a} /></Grid>)}
+      </Grid>
+
+      <QueryState q={summary}>{() => {
+        const s = summary.data!;
+        return (
+          <>
+            <SectionTitle>{t('overview')}</SectionTitle>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('toCollect')} value={formatMoney(s.to_collect)} icon={<AccountBalanceWalletRounded />} color={tone.received} to="/dues" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('overdue')} value={formatMoney(s.overdue)} hint={`${s.overdue_count} ${t('dues')}`} icon={<ScheduleRounded />} color={tone.late} to="/dues?late=1" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('toGive')} value={formatMoney(s.to_give)} icon={<NorthEastRounded />} color={tone.spent} to="/people" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('activeLoads')} value={s.active_loads} icon={<LocalShippingRounded />} color={tone.load} to="/loads" /></Grid>
+            </Grid>
+
+            <SectionTitle>{t('thisMonth')}</SectionTitle>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('givenTitle')} value={formatMoney(s.month_given)} icon={<NorthEastRounded />} color={tone.given} to="/entries?type=given" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('receivedTitle')} value={formatMoney(s.month_received)} icon={<SouthWestRounded />} color={tone.received} to="/entries?type=received" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('spentTitle')} value={formatMoney(s.month_spent)} icon={<LocalGasStationRounded />} color={tone.spent} to="/entries?type=spent" /></Grid>
+              <Grid size={{ xs: 6, lg: 3 }}><StatCard label={t('sales')} value={formatMoney(s.month_sales)} icon={<TrendingUpRounded />} color={tone.bill} to="/bills" /></Grid>
+            </Grid>
+
+            <SectionTitle action={<Button component={RouterLink} to="/entries" endIcon={<ArrowForwardRounded />}>{t('seeAll')}</Button>}>{t('recent')}</SectionTitle>
+            <EntryList entries={s.recent} />
+          </>
+        );
+      }}</QueryState>
+    </>
+  );
+}

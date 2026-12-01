@@ -1,0 +1,49 @@
+# Kanakku Billing (கணக்கு பில்லிங்)
+
+Billing and money book for the vegetable trade (import / export), with Tamil and English screens.
+
+## For the shop PC
+1. Install **Node.js 22.13 or newer** once (https://nodejs.org).
+2. Double-click **`start.bat`**. The first run installs and builds (about a minute). After that it opens the app in the browser at http://localhost:4321.
+3. Keep the black window open while working. Close it to stop.
+
+All data stays on this PC in `data/` (`billing.db` + `uploads/`). Use **Settings → Download backup** every week.
+
+## Features
+- **I Gave Money / I Got Money / Expense**: who, how much, for what, when, due date for repayment, payment mode, photos/files.
+- **Loads**: goods, quantity, quality grade, route, vehicle, driver. Status steps (bought → quality checked → loaded → on the way → delivered → closed), tracking updates with driver change, and profit/loss per load.
+- **Bills**: items, extra charges, discount, money received now, printable invoice with amount in words.
+- **To Collect**: everyone who owes money, late ones highlighted, with Call and Money-received buttons.
+- **People**: account ledger with running balance for each person.
+
+## Tech stack
+| Layer | Choice |
+|---|---|
+| Language | TypeScript |
+| Repo | npm workspaces monorepo |
+| Web UI | React 18 + Vite, **MUI (Material UI)**, Google **Material Icons (Rounded)** |
+| Fonts | Inter + Noto Sans Tamil (Google fonts, bundled, works offline) |
+| Data | TanStack Query, React Router, i18next (ta / en) |
+| Server | Fastify + Node built-in SQLite (`node:sqlite`), zod validation |
+| Mobile (planned) | Capacitor wrapping `apps/web` |
+
+```
+apps/
+  server/   Fastify API, bundled to apps/server/dist/server.js; also serves the built web app
+  web/      React + MUI app (src/pages, src/components, src/i18n, src/theme.ts)
+packages/
+  shared/   types, zod schemas, constants, money/date helpers used by both
+data/       database + uploaded files (not in git)
+```
+
+## Developer commands
+```powershell
+npm install          # once
+npm run dev          # API on :4321 + Vite dev server on :5173 (hot reload)
+npm run build        # typecheck everything, build web + bundle server
+npm start            # run the built app on :4321
+```
+- All screen text is in `apps/web/src/i18n/en.ts` and `ta.ts`.
+- Colours and component styles are in `apps/web/src/theme.ts`.
+- Environment: `PORT` (default 4321), `BILLING_DATA` (data folder), `OPEN_BROWSER=1`.
+- The server listens on 127.0.0.1 only. Phones and other PCs cannot reach it until a sync server is added.
