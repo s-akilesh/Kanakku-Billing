@@ -17,7 +17,7 @@ import SavingsRounded from '@mui/icons-material/SavingsRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import { LOAN_KINDS, PAY_MODES, RATE_PERIODS, computeLoan, formatDate, formatMoney, today, type Loan, type LoanDetail, type LoanKind, type RatePeriod } from '@kanakku/shared';
 import { useLoan, useLoans, useLoads, useSave } from '../api';
-import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatCard, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatCard, StatStrip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox } from '../components/FileBox';
 import { useLabels } from '../components/lists';
@@ -73,7 +73,7 @@ export function LoansPage() {
   const list = useLoans(open === '1');
   return (
     <>
-      <PageHeader title={t('loans')} icon={<IconBadge color={LOAN_COLOR} size={48}><AccountBalanceRounded /></IconBadge>}
+      <PageHeader title={t('loans')} subtitle={t('loanSub')}
         actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/loans/new">{t('newLoan')}</Button>} />
       <ChoiceGroup value={open} onChange={setOpen} options={[{ value: '1', label: t('loanOpen') }, { value: '', label: t('all') }]} />
       <QueryState q={list}>{() => {
@@ -81,11 +81,11 @@ export function LoansPage() {
         const sum = (f: (l: Loan) => number) => running.reduce((s, l) => s + f(l), 0);
         return (
           <>
-            <Grid container spacing={2} sx={{ mt: 1, mb: 2.5 }}>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('outstanding')} value={formatMoney(sum(l => l.calc.principal_out))} icon={<SavingsRounded />} color={LOAN_COLOR} /></Grid>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('interestDue')} value={formatMoney(sum(l => l.calc.interest_due))} icon={<PercentRounded />} color={tone.spent} /></Grid>
-              <Grid size={{ xs: 12, md: 4 }}><StatCard label={t('totalDue')} value={formatMoney(sum(l => l.calc.total_due))} icon={<PaymentsRounded />} color={tone.given} /></Grid>
-            </Grid>
+            <Box sx={{ mt: 2 }}><StatStrip items={[
+              { label: t('outstanding'), value: formatMoney(sum(l => l.calc.principal_out)), icon: <SavingsRounded />, color: LOAN_COLOR, hint: t('itemsCount', { n: running.length }) },
+              { label: t('interestDue'), value: formatMoney(sum(l => l.calc.interest_due)), icon: <PercentRounded />, color: tone.spent },
+              { label: t('totalDue'), value: formatMoney(sum(l => l.calc.total_due)), icon: <PaymentsRounded />, color: tone.given },
+            ]} /></Box>
             <LoanList loans={list.data!} />
           </>
         );

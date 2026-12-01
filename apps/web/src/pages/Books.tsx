@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
-  Alert, Box, Button, Card, CardContent, Grid2 as Grid, IconButton, InputAdornment, Stack, Tab, Table, TableBody, TableCell,
+  Alert, Box, Button, Card, CardContent, IconButton, InputAdornment, Stack, Tab, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
@@ -16,7 +16,7 @@ import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
 import { ALL_CATEGORIES, formatDate, formatMoney, today, type BookRow } from '@kanakku/shared';
 import { useBook, useCashCounts, useSave } from '../api';
-import { EmptyState, IconBadge, PageHeader, QueryState, SectionTitle, StatCard, useConfirm, useToast } from '../components/ui';
+import { EmptyState, PageHeader, QueryState, SectionTitle, StatStrip, useConfirm, useToast } from '../components/ui';
 import { PeriodPicker, usePeriod } from '../components/period';
 import { useLabels } from '../components/lists';
 import { downloadCsv } from '../share';
@@ -51,7 +51,7 @@ export function BooksPage() {
 
   return (
     <>
-      <PageHeader title={t('books')} icon={<IconBadge color={tone.received} size={48}><MenuBookRounded /></IconBadge>}
+      <PageHeader title={t('books')} subtitle={t('booksSub')}
         actions={q.data && <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportCsv}>{t('exportExcel')}</Button>} />
       <Tabs value={book} onChange={(_e, v) => setBook(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="cash" icon={<PaymentsRounded />} iconPosition="start" label={t('cashBook')} />
@@ -64,12 +64,12 @@ export function BooksPage() {
         const d = q.data!;
         return (
           <>
-            <Grid container spacing={2} sx={{ mt: 1 }}>
-              <Grid size={{ xs: 6, md: 3 }}><StatCard label={t('opening')} value={formatMoney(d.opening)} icon={<FlagRounded />} color={tone.load} /></Grid>
-              <Grid size={{ xs: 6, md: 3 }}><StatCard label={t('moneyIn')} value={formatMoney(d.money_in)} icon={<SouthWestRounded />} color={tone.received} /></Grid>
-              <Grid size={{ xs: 6, md: 3 }}><StatCard label={t('moneyOut')} value={formatMoney(d.money_out)} icon={<NorthEastRounded />} color={tone.given} /></Grid>
-              <Grid size={{ xs: 6, md: 3 }}><StatCard label={t('closing')} value={formatMoney(d.closing)} icon={<MenuBookRounded />} color={d.closing < 0 ? tone.late : tone.bill} /></Grid>
-            </Grid>
+            <Box sx={{ mt: 2 }}><StatStrip items={[
+              { label: t('opening'), value: formatMoney(d.opening), icon: <FlagRounded />, color: tone.load },
+              { label: t('moneyIn'), value: formatMoney(d.money_in), icon: <SouthWestRounded />, color: tone.received },
+              { label: t('moneyOut'), value: formatMoney(d.money_out), icon: <NorthEastRounded />, color: tone.given },
+              { label: t('closing'), value: formatMoney(d.closing), icon: <MenuBookRounded />, color: d.closing < 0 ? tone.late : tone.bill },
+            ]} /></Box>
 
             <SectionTitle>{t('entries')}</SectionTitle>
             {d.rows.length ? (

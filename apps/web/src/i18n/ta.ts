@@ -135,4 +135,7 @@ export const ta: Dict = {
   netProfitLabel: 'நிகர லாபம்', netLossLabel: 'நிகர நஷ்டம்', totalExpenses: 'மொத்த செலவு', billsMade: 'பில்கள்', purchasesMade: 'கொள்முதல் பில்கள்',
   loadsCount: 'லோடுகள்', buyersCount: 'வாங்குபவர்கள்', farmersCount: 'விவசாயிகள்',
   lateCount: '{{n}} தாமத பாக்கிகள்',
+  billsSub: 'வாங்குபவர்களுக்கு விற்பனை பில்', purchasesSub: 'விவசாயிகளிடம் கொள்முதல் பில்', billedTotal: 'பில் தொகை', purchasedTotal: 'கொள்முதல் தொகை', countOf: '{{n}} பில்கள்',
+  peopleSub: 'விவசாயிகள், வாங்குபவர்கள், டிரைவர்கள், கடன் கொடுப்பவர்கள்', entriesSub: 'வந்த, போன ஒவ்வொரு ரூபாயும்', peopleCount: '{{n}} நபர்கள்',
+  toPaySub: 'இன்னும் தர வேண்டிய விவசாயி பில்கள்', loadsSub: 'பண்ணையிலிருந்து வாங்குபவர் வரை ஒவ்வொரு லோடும்', booksSub: 'ரொக்க பெட்டி, வங்கி — நாள் வாரியாக', itemsCount: '{{n}} பதிவுகள்', oldestLate: 'மிக பழைய தாமதம்',
 };

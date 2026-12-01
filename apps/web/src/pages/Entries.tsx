@@ -8,22 +8,24 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
 import {
-  ENTRY_TYPES, GIVEN_CATEGORIES, PAY_MODES, SPENT_CATEGORIES, formatDate, today, type Entry, type EntryType, type Settings, type SimpleConfig,
+  ENTRY_TYPES, GIVEN_CATEGORIES, PAY_MODES, SPENT_CATEGORIES, formatDate, formatMoney, today, type Entry, type EntryType, type Settings, type SimpleConfig,
 } from '@kanakku/shared';
 import { useDues, useEntries, useEntry, useLoads, usePayables, useSave, useSettings } from '../api';
 import { PrintDoc } from '../print/PrintDoc';
 import { receiptCtx } from '../print/engine';
 import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
-import { ChoiceGroup, DetailRows, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, DetailRows, FieldLabel, IconBadge, Money, PageHeader, Panel, QueryState, SearchBox, SectionTitle, StatStrip, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox, type FileBoxHandle } from '../components/FileBox';
-import { EntryList, TYPE_ICON, TYPE_TONE, useLabels } from '../components/lists';
+import { TYPE_ICON, TYPE_TONE, useLabels } from '../components/lists';
 import { tone } from '../theme';
+import { DataTable } from '../components/DataTable';
+import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
+import ListAltRounded from '@mui/icons-material/ListAltRounded';
 
 /** Sticky bottom bar holding the Save / Cancel buttons. */
 export function SaveBar({ saving, label }: { saving?: boolean; label?: string }) {
@@ -248,29 +250,58 @@ export function EntryView() {
 
 // ---------- List ----------
 export function EntriesPage() {
-  const { t } = useLabels();
+  const { t, cat } = useLabels();
   const [sp] = useSearchParams();
   const [type, setType] = useState(sp.get('type') || '');
   const [q, setQ] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const list = useEntries({ type, q, from, to });
+  const rows = list.data || [];
+  const moneyIn = rows.filter(e => e.type === 'received').reduce((s, e) => s + e.amount, 0);
+  const moneyOut = rows.filter(e => e.type !== 'received').reduce((s, e) => s + e.amount, 0);
   return (
     <>
-      <PageHeader title={t('entries')} />
-      <Stack spacing={2} sx={{ mb: 2.5 }}>
+      <PageHeader title={t('entries')} subtitle={t('entriesSub')} />
+      <StatStrip items={[
+        { label: t('moneyIn'), value: formatMoney(moneyIn), icon: <SouthWestRounded />, color: tone.received },
+        { label: t('moneyOut'), value: formatMoney(moneyOut), icon: <NorthEastRounded />, color: tone.given },
+        { label: t('entries'), value: rows.length, icon: <ListAltRounded />, color: tone.load },
+      ]} />
+      <Panel toolbar={<>
         <ChoiceGroup value={type} onChange={setType} options={[
           { value: '', label: t('typeAll') },
           ...ENTRY_TYPES.map(x => ({ value: x, label: t(x + 'Title'), icon: TYPE_ICON[x] })),
         ]} />
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField placeholder={t('search')} value={q} onChange={e => setQ(e.target.value)} sx={{ flex: 2 }}
-            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> }} />
-          <TextField label={t('fromDate')} type="date" value={from} onChange={e => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ flex: 1 }} />
-          <TextField label={t('toDate')} type="date" value={to} onChange={e => setTo(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ flex: 1 }} />
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
+          <Box sx={{ flex: 2, display: 'grid' }}><SearchBox value={q} onChange={setQ} /></Box>
+          <TextField size="small" label={t('fromDate')} type="date" value={from} onChange={e => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ flex: 1, bgcolor: '#fff' }} />
+          <TextField size="small" label={t('toDate')} type="date" value={to} onChange={e => setTo(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ flex: 1, bgcolor: '#fff' }} />
         </Stack>
-      </Stack>
-      <QueryState q={list}>{() => <EntryList entries={list.data!} />}</QueryState>
+      </>}>
+        <QueryState q={list}>{() => (
+          <DataTable rows={rows} rowKey={e => e.id} to={e => `/entries/${e.id}`}
+            columns={[
+              { label: t('date'), render: e => formatDate(e.date), nowrap: true },
+              { label: t('category'), render: e => <Stack direction="row" spacing={1} alignItems="center"><IconBadge color={tone[TYPE_TONE[e.type]]} size={28}>{TYPE_ICON[e.type]}</IconBadge><span>{t(e.type + 'Title')}</span></Stack>, nowrap: true },
+              { label: t('name'), render: e => e.party_name || '—' },
+              { label: t('forWhat'), render: e => <Typography fontSize={14} color="text.secondary">{e.purpose || cat(e.category) || '—'}</Typography> },
+              { label: t('load'), render: e => e.load_no || '—', nowrap: true },
+              { label: t('mode'), render: e => (e.mode ? t(e.mode === 'adjust' ? 'adjustAdvance' : e.mode) : '—'), nowrap: true },
+              { label: t('amount'), render: e => <Money value={e.amount} color={TYPE_TONE[e.type]} sign={e.type === 'received' ? '+' : '−'} />, align: 'right' },
+            ]}
+            mobile={e => (
+              <>
+                <IconBadge color={tone[TYPE_TONE[e.type]]} size={40}>{TYPE_ICON[e.type]}</IconBadge>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography fontWeight={600} noWrap>{e.party_name || cat(e.category) || t(e.type + 'Title')}</Typography>
+                  <Typography variant="body2" color="text.secondary" noWrap>{formatDate(e.date)}{e.purpose ? ` · ${e.purpose}` : ''}</Typography>
+                </Box>
+                <Money value={e.amount} color={TYPE_TONE[e.type]} sign={e.type === 'received' ? '+' : '−'} size={17} />
+              </>
+            )} />
+        )}</QueryState>
+      </Panel>
     </>
   );
 }

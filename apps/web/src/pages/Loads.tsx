@@ -28,7 +28,7 @@ import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import VerifiedRounded from '@mui/icons-material/VerifiedRounded';
 import { LOAD_STATUSES, LOSS_REASONS, QUALITY_GRADES, UNITS, VEGETABLES, formatDate, formatMoney, today, type Load, type LoadDetail, type LoadStatus } from '@kanakku/shared';
 import { useLoad, useLoads, useSave } from '../api';
-import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, QueryState, SectionTitle, StatStrip, StatusChip, useConfirm, useToast } from '../components/ui';
 import { FileBox, type FileBoxHandle } from '../components/FileBox';
 import { EntryList, useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
@@ -61,7 +61,17 @@ export function LoadsPage() {
   const list = useLoads(active === '1');
   return (
     <>
-      <PageHeader title={t('loads')} actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/loads/new">{t('newLoad')}</Button>} />
+      <PageHeader title={t('loads')} subtitle={t('loadsSub')} actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/loads/new">{t('newLoad')}</Button>} />
+      {list.data && (() => {
+        const ls = list.data;
+        const profit = ls.reduce((s, l) => s + l.profit, 0);
+        return <StatStrip items={[
+          { label: active ? t('activeLoads') : t('loads'), value: ls.length, icon: <LocalShippingRounded />, color: tone.load },
+          { label: t('sales'), value: formatMoney(ls.reduce((s, l) => s + l.sales, 0)), icon: <ReceiptLongRounded />, color: tone.bill },
+          { label: t('purchase'), value: formatMoney(ls.reduce((s, l) => s + l.purchase, 0)), icon: <ShoppingBasketRounded />, color: tone.spent },
+          { label: profit >= 0 ? t('profit') : t('loss'), value: formatMoney(Math.abs(profit)), icon: profit >= 0 ? <TrendingUpRounded /> : <TrendingDownRounded />, color: profit >= 0 ? tone.received : tone.given },
+        ]} />;
+      })()}
       <ChoiceGroup value={active} onChange={setActive} options={[{ value: '1', label: t('active') }, { value: '', label: t('all') }]} />
       <QueryState q={list}>{() => list.data!.length ? (
         <Grid container spacing={2} sx={{ mt: 1 }}>

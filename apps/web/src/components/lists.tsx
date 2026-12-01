@@ -34,11 +34,14 @@ export function useLabels() {
   return { t, cat, dueLabel };
 }
 
-export function EntryList({ entries }: { entries: Entry[] }) {
+/** A card normally; plain when the list sits inside a Panel. */
+const Wrap = ({ bare, children }: { bare?: boolean; children: ReactNode }) => (bare ? <Box>{children}</Box> : <Card>{children}</Card>);
+
+export function EntryList({ entries, bare }: { entries: Entry[]; bare?: boolean }) {
   const { t, cat } = useLabels();
-  if (!entries.length) return <EmptyState />;
+  if (!entries.length) return <EmptyState bare={bare} />;
   return (
-    <Card>
+    <Wrap bare={bare}>
       <List disablePadding>
         {entries.map((e, i) => (
           <Box key={e.id}>
@@ -62,16 +65,16 @@ export function EntryList({ entries }: { entries: Entry[] }) {
           </Box>
         ))}
       </List>
-    </Card>
+    </Wrap>
   );
 }
 
-export function DueList({ items, hideParty }: { items: DueItem[]; hideParty?: boolean }) {
+export function DueList({ items, hideParty, bare }: { items: DueItem[]; hideParty?: boolean; bare?: boolean }) {
   const { t, dueLabel } = useLabels();
   const settings = useSettings();
-  if (!items.length) return <EmptyState />;
+  if (!items.length) return <EmptyState bare={bare} />;
   return (
-    <Card>
+    <Wrap bare={bare}>
       <List disablePadding>
         {items.map((d, i) => (
           <Box key={d.kind + d.id}>
@@ -112,6 +115,6 @@ export function DueList({ items, hideParty }: { items: DueItem[]; hideParty?: bo
           </Box>
         ))}
       </List>
-    </Card>
+    </Wrap>
   );
 }

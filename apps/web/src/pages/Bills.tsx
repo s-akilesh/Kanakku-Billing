@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Autocomplete, Box, Button, Card, CardContent, Divider, IconButton, InputAdornment, List, ListItemButton, MenuItem, Stack,
+  Autocomplete, Box, Button, Card, CardContent, IconButton, InputAdornment, MenuItem, Stack,
   TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
@@ -10,7 +10,6 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
 import BlockRounded from '@mui/icons-material/BlockRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { rs, waLink } from '../share';
@@ -18,12 +17,14 @@ import UndoRounded from '@mui/icons-material/UndoRounded';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { PAY_MODES, UNITS, VEGETABLES, formatDate, formatMoney, round2, today, type Bill, type Settings, type SimpleConfig } from '@kanakku/shared';
 import { useBill, useBills, useLoads, useSave, useSettings } from '../api';
-import { ChoiceGroup, EmptyState, FieldLabel, IconBadge, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, FieldLabel, IconBadge, Money, PageHeader, Panel, PersonAvatar, QueryState, SearchBox, SectionTitle, StatStrip, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox } from '../components/FileBox';
 import { useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
+import { DataTable } from '../components/DataTable';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import { PrintDoc } from '../print/PrintDoc';
 import { saleBillCtx } from '../print/engine';
 
@@ -31,25 +32,42 @@ export function BillsPage() {
   const { t } = useLabels();
   const [q, setQ] = useState('');
   const list = useBills(q);
+  const rows = list.data || [];
+  const sumOf = (f: (b: Bill) => number) => rows.reduce((s, b) => s + f(b), 0);
   return (
     <>
-      <PageHeader title={t('bills')} actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/bills/new">{t('makeBill')}</Button>} />
-      <TextField placeholder={t('search')} value={q} onChange={e => setQ(e.target.value)} sx={{ mb: 2.5 }}
-        InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> }} />
-      <QueryState q={list}>{() => list.data!.length ? (
-        <Card><List disablePadding>{list.data!.map((b, i) => (
-          <Box key={b.id}>{i > 0 && <Divider component="li" />}
-            <ListItemButton component={RouterLink} to={`/bills/${b.id}`} sx={{ px: 2, py: 1.5, gap: 2, borderRadius: 0 }}>
-              <PersonAvatar name={b.party_name} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography fontWeight={600} noWrap>{b.party_name}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>{b.bill_no} · {formatDate(b.date)}{b.load_no ? ` · ${b.load_no}` : ''}</Typography>
-              </Box>
-              <Stack alignItems="flex-end" spacing={0.5}><Money value={b.total} size={17} /><StatusChip info={b} /></Stack>
-            </ListItemButton>
-          </Box>
-        ))}</List></Card>
-      ) : <EmptyState />}</QueryState>
+      <PageHeader title={t('bills')} subtitle={t('billsSub')} actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/bills/new">{t('makeBill')}</Button>} />
+      <StatStrip items={[
+        { label: t('billedTotal'), value: formatMoney(sumOf(b => b.total)), icon: <ReceiptLongRounded />, color: tone.bill, hint: t('countOf', { n: rows.length }) },
+        { label: t('paid'), value: formatMoney(sumOf(b => b.paid || 0)), icon: <SouthWestRounded />, color: tone.received },
+        { label: t('remaining'), value: formatMoney(sumOf(b => b.pending || 0)), icon: <ScheduleRounded />, color: tone.given, to: '/dues' },
+        { label: t('writtenOff'), value: formatMoney(sumOf(b => b.written_off || 0)), icon: <BlockRounded />, color: '#6b7280' },
+      ]} />
+      <Panel toolbar={<SearchBox value={q} onChange={setQ} />}>
+        <QueryState q={list}>{() => (
+          <DataTable rows={rows} rowKey={b => b.id} to={b => `/bills/${b.id}`}
+            columns={[
+              { label: t('billNo'), render: b => <b>{b.bill_no}</b>, nowrap: true },
+              { label: t('date'), render: b => formatDate(b.date), nowrap: true },
+              { label: t('buyer'), render: b => <Stack direction="row" spacing={1.25} alignItems="center"><PersonAvatar name={b.party_name} size={30} /><span>{b.party_name}</span></Stack> },
+              { label: t('load'), render: b => b.load_no || '—', nowrap: true },
+              { label: t('total'), render: b => <Money value={b.total} />, align: 'right' },
+              { label: t('paid'), render: b => formatMoney(b.paid), align: 'right', nowrap: true },
+              { label: t('balance'), render: b => <Money value={b.pending} color={b.pending ? 'given' : 'inherit'} />, align: 'right' },
+              { label: t('status'), render: b => <StatusChip info={b} /> },
+            ]}
+            mobile={b => (
+              <>
+                <PersonAvatar name={b.party_name} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography fontWeight={600} noWrap>{b.party_name}</Typography>
+                  <Typography variant="body2" color="text.secondary" noWrap>{b.bill_no} · {formatDate(b.date)}{b.load_no ? ` · ${b.load_no}` : ''}</Typography>
+                </Box>
+                <Stack alignItems="flex-end" spacing={0.5}><Money value={b.total} size={17} /><StatusChip info={b} /></Stack>
+              </>
+            )} />
+        )}</QueryState>
+      </Panel>
     </>
   );
 }

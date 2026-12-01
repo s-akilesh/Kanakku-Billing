@@ -137,5 +137,8 @@ export const en = {
   netProfitLabel: 'net profit', netLossLabel: 'net loss', totalExpenses: 'total expenses', billsMade: 'bills made', purchasesMade: 'purchase bills',
   loadsCount: 'loads', buyersCount: 'buyers', farmersCount: 'farmers',
   lateCount: '{{n}} late payments',
+  billsSub: 'Sale bills to buyers', purchasesSub: 'Purchase bills from farmers', billedTotal: 'Billed', purchasedTotal: 'Purchased', countOf: '{{n}} bills',
+  peopleSub: 'Farmers, buyers, drivers, lenders', entriesSub: 'Every rupee in and out', peopleCount: '{{n}} people',
+  toPaySub: 'Farmer bills still to pay', loadsSub: 'Each load of goods from farm to buyer', booksSub: 'Cash box and bank, day by day', itemsCount: '{{n}} items', oldestLate: 'Oldest late',
 };
 export type Dict = typeof en;

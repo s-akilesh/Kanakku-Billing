@@ -9,19 +9,21 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import { PAY_MODES, PURCHASE_DEDUCTIONS, formatDate, formatMoney, round2, today, type Purchase, type Settings, type SimpleConfig } from '@kanakku/shared';
 import { useAdvances, useLoads, usePurchase, usePurchases, useSave, useSettings } from '../api';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { rs, waLink } from '../share';
-import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, DetailRows, FieldLabel, IconBadge, Money, PageHeader, Panel, PersonAvatar, QueryState, SearchBox, SectionTitle, StatStrip, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox } from '../components/FileBox';
 import { ChargeRows, ItemRows, chargesTotal, itemsTotal, type ChargeRow, type ItemRow } from '../components/LineItems';
 import { useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
+import { DataTable } from '../components/DataTable';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import ScaleRounded from '@mui/icons-material/ScaleRounded';
 import { PrintDoc } from '../print/PrintDoc';
 import { purchaseCtx } from '../print/engine';
 
@@ -29,28 +31,44 @@ export function PurchasesPage() {
   const { t } = useLabels();
   const [q, setQ] = useState('');
   const list = usePurchases(q);
+  const rows = list.data || [];
+  const sumOf = (f: (p: Purchase) => number) => rows.reduce((s, p) => s + f(p), 0);
+  const kg = rows.flatMap(p => p.items).reduce((s, i) => s + i.qty, 0);
   return (
     <>
-      <PageHeader title={t('purchases')} icon={<IconBadge color={tone.spent} size={48}><ShoppingBasketRounded /></IconBadge>}
+      <PageHeader title={t('purchases')} subtitle={t('purchasesSub')}
         actions={<Button variant="contained" startIcon={<AddRounded />} component={RouterLink} to="/purchases/new">{t('buy')}</Button>} />
-      <TextField placeholder={t('search')} value={q} onChange={e => setQ(e.target.value)} sx={{ mb: 2.5 }}
-        InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> }} />
-      <QueryState q={list}>{() => list.data!.length ? (
-        <Card><List disablePadding>{list.data!.map((p, i) => (
-          <Box key={p.id}>{i > 0 && <Divider component="li" />}
-            <ListItemButton component={RouterLink} to={`/purchases/${p.id}`} sx={{ px: 2, py: 1.5, gap: 2, borderRadius: 0 }}>
-              <PersonAvatar name={p.party_name} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography fontWeight={600} noWrap>{p.party_name}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {p.purchase_no} · {formatDate(p.date)} · {p.items.map(it => `${it.name} ${it.qty}${it.unit} @ ₹${it.rate}`).join(', ')}
-                </Typography>
-              </Box>
-              <Stack alignItems="flex-end" spacing={0.5}><Money value={p.total} color="spent" size={17} /><StatusChip info={p} paidLabel /></Stack>
-            </ListItemButton>
-          </Box>
-        ))}</List></Card>
-      ) : <EmptyState />}</QueryState>
+      <StatStrip items={[
+        { label: t('purchasedTotal'), value: formatMoney(sumOf(p => p.total)), icon: <ShoppingBasketRounded />, color: tone.spent, hint: t('countOf', { n: rows.length }) },
+        { label: t('paid_out'), value: formatMoney(sumOf(p => p.paid || 0)), icon: <NorthEastRounded />, color: tone.received },
+        { label: t('stillToPay'), value: formatMoney(sumOf(p => p.pending || 0)), icon: <ScheduleRounded />, color: tone.given, to: '/dues?tab=pay' },
+        { label: t('avgRate'), value: kg ? formatMoney(sumOf(p => p.total) / kg) : '—', icon: <ScaleRounded />, color: tone.load, hint: `${kg.toLocaleString('en-IN')} ${t('qty')}` },
+      ]} />
+      <Panel toolbar={<SearchBox value={q} onChange={setQ} />}>
+        <QueryState q={list}>{() => (
+          <DataTable rows={rows} rowKey={p => p.id} to={p => `/purchases/${p.id}`}
+            columns={[
+              { label: t('purchaseNo'), render: p => <b>{p.purchase_no}</b>, nowrap: true },
+              { label: t('date'), render: p => formatDate(p.date), nowrap: true },
+              { label: t('farmer'), render: p => <Stack direction="row" spacing={1.25} alignItems="center"><PersonAvatar name={p.party_name} size={30} /><span>{p.party_name}</span></Stack>, nowrap: true },
+              { label: t('items'), render: p => <Typography fontSize={14} color="text.secondary" noWrap sx={{ maxWidth: 220 }} title={p.items.map(it => `${it.name} ${it.qty} ${it.unit} @ ₹${it.rate}`).join(', ')}>{p.items.map(it => `${it.name} · ${it.qty} ${it.unit} @ ₹${it.rate}`).join(', ')}</Typography> },
+              { label: t('netPayable'), render: p => <Money value={p.total} />, align: 'right' },
+              { label: t('paid_out'), render: p => formatMoney(p.paid), align: 'right', nowrap: true },
+              { label: t('stillToPay'), render: p => <Money value={p.pending} color={p.pending ? 'spent' : 'inherit'} />, align: 'right' },
+              { label: t('status'), render: p => <StatusChip info={p} paidLabel /> },
+            ]}
+            mobile={p => (
+              <>
+                <PersonAvatar name={p.party_name} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography fontWeight={600} noWrap>{p.party_name}</Typography>
+                  <Typography variant="body2" color="text.secondary" noWrap>{p.purchase_no} · {formatDate(p.date)} · {p.items.map(it => `${it.name} ${it.qty}${it.unit}`).join(', ')}</Typography>
+                </Box>
+                <Stack alignItems="flex-end" spacing={0.5}><Money value={p.total} color="spent" size={17} /><StatusChip info={p} paidLabel /></Stack>
+              </>
+            )} />
+        )}</QueryState>
+      </Panel>
     </>
   );
 }

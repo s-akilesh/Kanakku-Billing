@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardContent, Divider, InputAdornment, List, ListItemButton, Stack, Table, TableBody, TableCell,
+  Box, Button, Card, CardContent, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import PersonAddAlt1Rounded from '@mui/icons-material/PersonAddAlt1Rounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
@@ -15,13 +14,17 @@ import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
 import { LoanList } from './Loans';
-import { PARTY_ROLES, formatDate, round2, type Party, type PartyRole } from '@kanakku/shared';
+import { PARTY_ROLES, formatDate, formatMoney, round2, type Party, type PartyRole } from '@kanakku/shared';
 import { useParties, useParty, useSave } from '../api';
-import { ChoiceGroup, EmptyState, FieldLabel, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, useConfirm, useToast } from '../components/ui';
+import { ChoiceGroup, EmptyState, FieldLabel, Money, PageHeader, Panel, PersonAvatar, QueryState, SearchBox, SectionTitle, StatStrip, useConfirm, useToast } from '../components/ui';
 import { FileBox } from '../components/FileBox';
 import { DueList, TYPE_ICON, useLabels } from '../components/lists';
 import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
+import { DataTable } from '../components/DataTable';
+import GroupRounded from '@mui/icons-material/GroupRounded';
+import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
+import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
 
 function BalanceText({ balance }: { balance: number }) {
   const { t } = useLabels();
@@ -39,35 +42,45 @@ export function PeoplePage() {
   const list = useParties();
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
+  const all = list.data || [];
+  const s = q.trim().toLowerCase();
+  const rows = all.filter(p => (!role || p.role === role) &&
+    (!s || p.name.toLowerCase().includes(s) || (p.phone || '').includes(s) || (p.place || '').toLowerCase().includes(s)));
+  const owe = all.filter(p => p.balance > 0), weOwe = all.filter(p => p.balance < 0);
   return (
     <>
-      <PageHeader title={t('people')} actions={<Button variant="contained" startIcon={<PersonAddAlt1Rounded />} component={RouterLink} to="/people/new">{t('addPerson')}</Button>} />
-      <Stack spacing={2} sx={{ mb: 2.5 }}>
-        <TextField placeholder={t('search')} value={q} onChange={e => setQ(e.target.value)}
-          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> }} />
+      <PageHeader title={t('people')} subtitle={t('peopleSub')} actions={<Button variant="contained" startIcon={<PersonAddAlt1Rounded />} component={RouterLink} to="/people/new">{t('addPerson')}</Button>} />
+      <StatStrip items={[
+        { label: t('people'), value: all.length, icon: <GroupRounded />, color: tone.load,
+          hint: PARTY_ROLES.map(r => [r, all.filter(p => p.role === r).length] as const).filter(([, n]) => n).map(([r, n]) => `${n} ${t('r_' + r)}`).join(' · ') },
+        { label: t('theyGive'), value: formatMoney(owe.reduce((x, p) => x + p.balance, 0)), icon: <SouthWestRounded />, color: tone.received, hint: t('peopleCount', { n: owe.length }) },
+        { label: t('weGive'), value: formatMoney(weOwe.reduce((x, p) => x - p.balance, 0)), icon: <NorthEastRounded />, color: tone.given, hint: t('peopleCount', { n: weOwe.length }) },
+      ]} />
+      <Panel toolbar={<>
+        <SearchBox value={q} onChange={setQ} />
         <ChoiceGroup value={role} onChange={setRole} options={[{ value: '', label: t('all') }, ...PARTY_ROLES.map(r => ({ value: r, label: t('r_' + r) }))]} />
-      </Stack>
-      <QueryState q={list}>{() => {
-        const s = q.trim().toLowerCase();
-        const rows = list.data!.filter(p => (!role || p.role === role) &&
-          (!s || p.name.toLowerCase().includes(s) || (p.phone || '').includes(s) || (p.place || '').toLowerCase().includes(s)));
-        if (!rows.length) return <EmptyState />;
-        return (
-          <Card><List disablePadding>{rows.map((p, i) => (
-            <Box key={p.id}>
-              {i > 0 && <Divider component="li" />}
-              <ListItemButton component={RouterLink} to={`/people/${p.id}`} sx={{ px: 2, py: 1.5, gap: 2, borderRadius: 0 }}>
+      </>}>
+        <QueryState q={list}>{() => (
+          <DataTable rows={rows} rowKey={p => p.id} to={p => `/people/${p.id}`}
+            columns={[
+              { label: t('name'), render: p => <Stack direction="row" spacing={1.25} alignItems="center"><PersonAvatar name={p.name} size={32} /><b>{p.name}</b></Stack> },
+              { label: t('role'), render: p => t('r_' + p.role), nowrap: true },
+              { label: t('place'), render: p => p.place || '—' },
+              { label: t('phone'), render: p => p.phone || '—', nowrap: true },
+              { label: t('balance'), render: p => <BalanceText balance={p.balance} />, align: 'right' },
+            ]}
+            mobile={p => (
+              <>
                 <PersonAvatar name={p.name} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography fontWeight={600} noWrap>{p.name}</Typography>
                   <Typography variant="body2" color="text.secondary" noWrap>{[t('r_' + p.role), p.place, p.phone].filter(Boolean).join(' · ')}</Typography>
                 </Box>
                 <BalanceText balance={p.balance} />
-              </ListItemButton>
-            </Box>
-          ))}</List></Card>
-        );
-      }}</QueryState>
+              </>
+            )} />
+        )}</QueryState>
+      </Panel>
     </>
   );
 }

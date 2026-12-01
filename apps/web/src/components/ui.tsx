@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Grid2 as Grid, InputAdornment, TextField } from '@mui/material';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import {
   Alert, Avatar, Box, Button, Card, CardActionArea, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, IconButton, Snackbar, Stack, ToggleButton, ToggleButtonGroup, Typography, alpha,
@@ -26,7 +28,7 @@ export function PageHeader({ title, subtitle, icon, actions, back }: {
       {back && <IconButton onClick={() => nav(-1)} sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider' }}><ArrowBackRounded /></IconButton>}
       {icon}
       <Box sx={{ flex: 1, minWidth: 180 }}>
-        <Typography variant="h5" component="h1">{title}</Typography>
+        <Typography component="h1" sx={{ fontSize: { xs: 24, md: 30 }, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.2 }}>{title}</Typography>
         {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
       </Box>
       {actions && <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>{actions}</Stack>}
@@ -109,13 +111,77 @@ export function PersonAvatar({ name, size = 40 }: { name?: string | null; size?:
   return <Avatar sx={{ width: size, height: size, bgcolor: alpha(c, 0.14), color: c, fontWeight: 700, fontSize: size * 0.38 }}>{initials(name)}</Avatar>;
 }
 
-export function EmptyState({ text, action }: { text?: string; action?: ReactNode }) {
+export function EmptyState({ text, action, bare }: { text?: string; action?: ReactNode; bare?: boolean }) {
   const { t } = useTranslation();
-  return (
-    <Card sx={{ p: 5, textAlign: 'center' }}>
+  const body = (
+    <>
       <InboxRounded sx={{ fontSize: 44, color: 'text.disabled' }} />
       <Typography color="text.secondary" sx={{ mt: 1 }}>{text || t('nothing')}</Typography>
       {action && <Box sx={{ mt: 2 }}>{action}</Box>}
+    </>
+  );
+  return bare ? <Box sx={{ p: 5, textAlign: 'center' }}>{body}</Box> : <Card sx={{ p: 5, textAlign: 'center' }}>{body}</Card>;
+}
+
+// ---------- Enterprise blocks ----------
+export type StripItem = { label: string; value: ReactNode; icon: ReactNode; color: string; hint?: ReactNode; to?: string };
+
+/** Row of large, light headline figures in one card with soft dividers (dashboard style). */
+export function StatStrip({ items, size = 32 }: { items: StripItem[]; size?: number }) {
+  const md = Math.max(3, Math.floor(12 / items.length));
+  return (
+    <Card sx={{ mb: 3 }}>
+      <Grid container sx={{ '& > div': { borderRight: { md: '1px solid #e3e8e5' }, borderBottom: { xs: '1px solid #e3e8e5', md: 'none' } }, '& > div:last-of-type': { borderRight: 'none', borderBottom: 'none' } }}>
+        {items.map(it => {
+          const inner = (
+            <>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(it.color, 0.12), color: it.color, '& svg': { fontSize: 16 } }}>{it.icon}</Box>
+                <Typography fontSize={13.5} color="text.secondary" noWrap>{it.label}</Typography>
+              </Stack>
+              <Typography sx={{ fontSize: { xs: size * 0.8, md: size }, fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }} noWrap>{it.value}</Typography>
+              {it.hint && <Typography variant="caption" color="text.secondary" noWrap component="div">{it.hint}</Typography>}
+            </>
+          );
+          return (
+            <Grid key={it.label} size={{ xs: 12, sm: 6, md }}>
+              {it.to
+                ? <Box component={RouterLink} to={it.to} sx={{ display: 'block', p: { xs: 2, md: 2.25 }, color: 'inherit', textDecoration: 'none', '&:hover': { bgcolor: alpha(it.color, 0.05) } }}>{inner}</Box>
+                : <Box sx={{ p: { xs: 2, md: 2.25 } }}>{inner}</Box>}
+            </Grid>
+          );
+        })}
+      </Grid>
+    </Card>
+  );
+}
+
+/** Compact search field for panel toolbars. */
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { t } = useTranslation();
+  return (
+    <TextField size="small" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || t('search')}
+      sx={{ maxWidth: { md: 420 }, '& .MuiOutlinedInput-root': { bgcolor: '#fff' } }}
+      InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> }} />
+  );
+}
+
+/** One white panel: optional title row, a toolbar row for search / filters, then the content. */
+export function Panel({ title, actions, toolbar, children }: { title?: ReactNode; actions?: ReactNode; toolbar?: ReactNode; children: ReactNode }) {
+  return (
+    <Card sx={{ overflow: 'visible' }}>
+      {(title || actions) && (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1.5} sx={{ px: { xs: 2, md: 2.5 }, pt: 2, pb: toolbar ? 1 : 2 }}>
+          {title && <Typography fontWeight={700} fontSize={16}>{title}</Typography>}
+          {actions}
+        </Stack>
+      )}
+      {toolbar && (
+        <Box sx={{ px: { xs: 2, md: 2.5 }, py: 1.75, borderBottom: '1px solid #e3e8e5', bgcolor: '#fafbfa', display: 'grid', gap: 1.5, borderTopLeftRadius: title ? 0 : 16, borderTopRightRadius: title ? 0 : 16 }}>
+          {toolbar}
+        </Box>
+      )}
+      {children}
     </Card>
   );
 }
