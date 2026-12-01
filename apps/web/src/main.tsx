@@ -13,6 +13,7 @@ import { theme } from './theme';
 import { queryClient } from './api';
 import { FeedbackProvider } from './components/ui';
 import { App } from './App';
+import { AuthGate } from './auth';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -21,7 +22,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <FeedbackProvider>
-            <App />
+            <AuthGate>
+              <App />
+            </AuthGate>
           </FeedbackProvider>
         </BrowserRouter>
       </QueryClientProvider>

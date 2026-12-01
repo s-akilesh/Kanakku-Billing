@@ -7,8 +7,14 @@ import { DATA, UPLOADS, BACKUPS } from './paths';
 fs.mkdirSync(UPLOADS, { recursive: true });
 fs.mkdirSync(BACKUPS, { recursive: true });
 
-export const db = new DatabaseSync(path.join(DATA, 'billing.db'));
+export const DB_FILE = path.join(DATA, 'billing.db');
 const NOW = `(datetime('now','localtime'))`;
+
+/** The open database. `let` so a restore can close it and open the restored file. */
+export let db: DatabaseSync;
+
+/** Create missing tables / columns. Safe to run on every start and after a restore. */
+function migrate() {
 db.exec(`
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS parties(
@@ -58,13 +64,19 @@ CREATE INDEX IF NOT EXISTS ix_rates_item ON rates(item, market, date);
 CREATE TABLE IF NOT EXISTS loan_payments(
   id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL, date TEXT NOT NULL, amount REAL NOT NULL,
   mode TEXT, notes TEXT, created_at TEXT DEFAULT ${NOW});
+-- One loan can pay for several loads; interest is shared by amount.
+CREATE TABLE IF NOT EXISTS loan_loads(
+  loan_id INTEGER NOT NULL, load_id INTEGER NOT NULL, amount REAL NOT NULL, PRIMARY KEY(loan_id, load_id));
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, pin_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'staff',
+  active INTEGER DEFAULT 1, failed INTEGER DEFAULT 0, locked_until TEXT, created_at TEXT DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS sessions(
+  token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT DEFAULT ${NOW}, last_seen TEXT DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS activity(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT DEFAULT ${NOW}, user_id INTEGER, user_name TEXT, action TEXT NOT NULL,
+  entity TEXT, entity_id INTEGER, path TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS ix_activity_at ON activity(at);
 `);
-
-// Add columns to tables created by older versions.
-function addColumn(table: string, column: string, def: string) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!cols.some(c => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
-}
 addColumn('bills', 'written_off', 'REAL DEFAULT 0');
 addColumn('bills', 'write_off_note', 'TEXT');
 addColumn('loads', 'settled_at', 'TEXT');
@@ -72,7 +84,23 @@ addColumn('loads', 'settlement', 'TEXT');
 // Entries created automatically for another record (e.g. advance adjusted in purchase P-3 → 'purchase:3').
 addColumn('entries', 'link', 'TEXT');
 addColumn('loans', 'mode', 'TEXT'); // how the loan money came in (cash / bank)
+// Older loans linked to a single load: copy that link into loan_loads once.
+db.exec(`INSERT OR IGNORE INTO loan_loads(loan_id, load_id, amount)
+  SELECT id, load_id, principal FROM loans WHERE load_id IS NOT NULL AND id NOT IN (SELECT loan_id FROM loan_loads)`);
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) db.prepare('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)').run(k, v);
+}
+
+// Add columns to tables created by older versions.
+function addColumn(table: string, column: string, def: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some(c => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+}
+
+export function openDb() {
+  db = new DatabaseSync(DB_FILE);
+  migrate();
+}
+openDb();
 
 type Param = string | number | null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,5 +131,5 @@ export class HttpError extends Error {
 }
 export const bad = (msg: string) => new HttpError(400, msg);
 export const notFound = () => new HttpError(404, 'Not found');
-export const exists = (table: 'parties' | 'loads' | 'bills' | 'entries' | 'purchases' | 'loans', id: number | null) =>
+export const exists = (table: 'parties' | 'loads' | 'bills' | 'entries' | 'purchases' | 'loans' | 'users', id: number | null) =>
   id != null && !!get(`SELECT id FROM ${table} WHERE id=?`, id);

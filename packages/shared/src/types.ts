@@ -114,6 +114,11 @@ export interface Loan {
   calc: LoanCalc;
   overdue: boolean;
   due_soon: boolean;
+  /** Loads this loan paid for (amount used on each). */
+  allocations: { load_id: number; load_no: string; goods: string; amount: number }[];
+  /** When listed under a load: the part used for that load and its share of interest. */
+  allocated?: number;
+  interest_share?: number;
 }
 export interface LoanPayment { id: number; loan_id: number; date: string; amount: number; mode: string | null; notes: string | null }
 export interface LoanDetail extends Loan { payments: LoanPayment[] }
@@ -127,6 +132,17 @@ export interface LoanCalc {
   interest_total: number;
   days: number;
 }
+
+export type Role = 'owner' | 'staff';
+export interface SessionUser { id: number; name: string; role: Role }
+export interface User extends SessionUser { active: number; created_at: string }
+export interface AuthStatus { setup_needed: boolean; user: SessionUser | null; users: { id: number; name: string; role: Role }[] }
+export interface Activity {
+  id: number; at: string; user_id: number | null; user_name: string | null; action: string;
+  entity: string | null; entity_id: number | null; path: string; detail: string | null;
+}
+export interface BackupFile { name: string; size: number; created: string; kind: string }
+export interface SearchHit { kind: 'party' | 'bill' | 'purchase' | 'load' | 'entry' | 'loan'; id: number; title: string; sub: string; link: string }
 
 export type Book = 'cash' | 'bank';
 export interface BookRow {

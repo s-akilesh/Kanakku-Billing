@@ -15,6 +15,7 @@ import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import { formatMoney } from '@kanakku/shared';
 import { useSettings, useSummary } from '../api';
+import { useIsOwner } from '../auth';
 import { ActionCard, QueryState, SectionTitle, StatCard } from '../components/ui';
 import { EntryList } from '../components/lists';
 import { tone } from '../theme';
@@ -23,6 +24,7 @@ export function Home() {
   const { t, i18n } = useTranslation();
   const summary = useSummary();
   const settings = useSettings();
+  const owner = useIsOwner();
   const now = new Date().toLocaleDateString(i18n.language === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const actions = [
@@ -32,9 +34,9 @@ export function Home() {
     { to: '/new/received', icon: <SavingsRounded />, title: t('got'), sub: t('gotSub'), color: tone.received },
     { to: '/loads/new', icon: <LocalShippingRounded />, title: t('newLoad'), sub: t('newLoadSub'), color: tone.load },
     { to: '/new/spent', icon: <LocalGasStationRounded />, title: t('spent'), sub: t('spentSub'), color: '#b45309' },
-    { to: '/loans/new', icon: <AccountBalanceRounded />, title: t('newLoan'), sub: t('loanSub'), color: '#0f5f8a' },
+    { to: '/loans/new', icon: <AccountBalanceRounded />, title: t('newLoan'), sub: t('loanSub'), color: '#0f5f8a', owner: true },
     { to: '/dues', icon: <AccountBalanceWalletRounded />, title: t('toCollect'), sub: t('toCollectSub'), color: tone.dues },
-  ];
+  ].filter(a => owner || !a.owner);
 
   return (
     <>
@@ -44,7 +46,7 @@ export function Home() {
       </Box>
 
       <Grid container spacing={2}>
-        {actions.map(a => <Grid key={a.to} size={{ xs: 12, sm: 6, lg: 3 }}><ActionCard {...a} /></Grid>)}
+        {actions.map(({ owner: _o, ...a }) => <Grid key={a.to} size={{ xs: 12, sm: 6, lg: 3 }}><ActionCard {...a} /></Grid>)}
       </Grid>
 
       <QueryState q={summary}>{() => {
@@ -56,10 +58,11 @@ export function Home() {
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toCollect')} value={formatMoney(s.to_collect)} icon={<AccountBalanceWalletRounded />} color={tone.received} to="/dues" /></Grid>
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('overdue')} value={formatMoney(s.overdue)} hint={`${s.overdue_count} ${t('dues')}`} icon={<ScheduleRounded />} color={tone.late} to="/dues?late=1" /></Grid>
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toPayFarmers')} value={formatMoney(s.to_pay_farmers)} icon={<ShoppingBasketRounded />} color={tone.spent} to="/dues?tab=pay" /></Grid>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('loansDue')} value={formatMoney(s.loans_due)}
+              {owner && <><Grid size={{ xs: 6, md: 4 }}><StatCard label={t('loansDue')} value={formatMoney(s.loans_due)}
                 hint={s.loans_late ? `${s.loans_late} ${t('dueSoon')} / ${t('late')}` : `${s.loans_open} ${t('loanOpen')}`} icon={<AccountBalanceRounded />} color="#0f5f8a" to="/loans" /></Grid>
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('cashInHand')} value={formatMoney(s.cash_balance)} icon={<PaymentsRounded />} color={s.cash_balance < 0 ? tone.late : tone.received} to="/books" /></Grid>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('bankBalance')} value={formatMoney(s.bank_balance)} icon={<AccountBalanceRounded />} color={tone.load} to="/books" hint={`${s.active_loads} ${t('activeLoads')}`} /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('bankBalance')} value={formatMoney(s.bank_balance)} icon={<AccountBalanceRounded />} color={tone.load} to="/books" hint={`${s.active_loads} ${t('activeLoads')}`} /></Grid></>}
+              {!owner && <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('activeLoads')} value={s.active_loads} icon={<LocalShippingRounded />} color={tone.load} to="/loads" /></Grid>}
             </Grid>
 
             <SectionTitle>{t('thisMonth')}</SectionTitle>

@@ -241,11 +241,14 @@ export function BillView() {
             <Box sx={{ height: 8, bgcolor: 'primary.main', '@media print': { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } }} />
             <CardContent sx={{ p: { xs: 2.5, sm: 5 }, '@media print': { p: 0, pt: 2 } }}>
               <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={3}>
-                <Box>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  {s?.logo_file && <Box component="img" src="/api/logo" alt="" sx={{ height: 64, maxWidth: 140, objectFit: 'contain' }} />}
+                  <Box>
                   <Typography variant="h5" fontWeight={800} color="primary.dark">{s?.business_name}</Typography>
                   {s?.address && <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line', mt: 0.5 }}>{s.address}</Typography>}
                   <Typography variant="body2" color="text.secondary">{[s?.phone, s?.gstin ? `GSTIN: ${s.gstin}` : ''].filter(Boolean).join('  ·  ')}</Typography>
-                </Box>
+                  </Box>
+                </Stack>
                 <Box sx={{ textAlign: { sm: 'right' } }}>
                   <Typography sx={{ fontSize: 13, letterSpacing: 2, fontWeight: 700, color: 'text.secondary' }}>{t('billTitle')}</Typography>
                   <Typography variant="h5" fontWeight={800}>{b.bill_no}</Typography>

@@ -86,21 +86,32 @@ export function decoratePurchases(rows: Json<Purchase, 'items' | 'deductions'>[]
 export const LOAN_SELECT = `SELECT n.*, p.name AS party_name, p.phone AS party_phone, l.load_no, l.goods AS load_goods
   FROM loans n JOIN parties p ON p.id=n.party_id LEFT JOIN loads l ON l.id=n.load_id`;
 
-export function decorateLoans(rows: Omit<Loan, 'calc' | 'overdue' | 'due_soon'>[]): Loan[] {
+export function decorateLoans(rows: Omit<Loan, 'calc' | 'overdue' | 'due_soon' | 'allocations'>[]): Loan[] {
   if (!rows.length) return [];
-  const pays = all(`SELECT loan_id, date, amount FROM loan_payments WHERE loan_id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.id));
+  const ids = rows.map(r => r.id), marks = ids.map(() => '?').join(',');
+  const pays = all(`SELECT loan_id, date, amount FROM loan_payments WHERE loan_id IN (${marks})`, ...ids);
+  const allocs = all(`SELECT a.loan_id, a.load_id, a.amount, l.load_no, l.goods FROM loan_loads a JOIN loads l ON l.id=a.load_id
+                      WHERE a.loan_id IN (${marks}) ORDER BY l.date, l.id`, ...ids);
   const t = today();
   const soon = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA');
   return rows.map(r => {
     const calc = computeLoan(r, pays.filter(p => p.loan_id === r.id), t);
     const open = r.status === 'open' && calc.total_due > 0.005;
-    return { ...r, calc, overdue: open && !!r.due_date && r.due_date < t, due_soon: open && !!r.due_date && r.due_date >= t && r.due_date <= soon };
+    return {
+      ...r, calc, overdue: open && !!r.due_date && r.due_date < t, due_soon: open && !!r.due_date && r.due_date >= t && r.due_date <= soon,
+      allocations: allocs.filter(a => a.loan_id === r.id).map(({ loan_id: _x, ...a }) => a),
+    };
   });
 }
-/** Interest (paid + still due) on loans linked to each load. */
+/** Share of a loan's interest that belongs to a load: by the amount that load used. */
+export const interestShare = (l: Loan, amount: number) => (l.principal ? round2((l.calc.interest_total * amount) / l.principal) : 0);
+
+/** Interest (paid + still due) charged to each load, split by how much of each loan it used. */
 export function interestByLoad(): Map<number, number> {
   const m = new Map<number, number>();
-  for (const l of decorateLoans(all(`${LOAN_SELECT} WHERE n.load_id IS NOT NULL`))) m.set(l.load_id!, round2((m.get(l.load_id!) || 0) + l.calc.interest_total));
+  for (const l of decorateLoans(all(`${LOAN_SELECT} WHERE n.id IN (SELECT loan_id FROM loan_loads)`))) {
+    for (const a of l.allocations) m.set(a.load_id, round2((m.get(a.load_id) || 0) + interestShare(l, a.amount)));
+  }
   return m;
 }
 

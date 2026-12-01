@@ -55,7 +55,12 @@ export default async function bills(app: FastifyInstance) {
   app.put<Id>('/api/bills/:id', req => {
     const id = Number(req.params.id);
     if (!exists('bills', id)) throw notFound();
-    update('bills', id, billFields(req.body).row);
+    const { row } = billFields(req.body);
+    // A bill cannot be made smaller than the money already received for it (plus anything written off).
+    const taken = get(`SELECT COALESCE(SUM(amount),0) AS s FROM entries WHERE type='received' AND against_type='bill' AND against_id=?`, id).s
+      + (get('SELECT COALESCE(written_off,0) AS w FROM bills WHERE id=?', id).w as number);
+    if (row.total < taken - 0.005) throw bad(`₹${round2(taken).toLocaleString('en-IN')} is already received / written off on this bill; the total cannot be less`);
+    update('bills', id, row);
     return { id };
   });
 

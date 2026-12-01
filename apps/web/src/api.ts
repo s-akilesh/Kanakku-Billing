@@ -1,5 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  Activity, AuthStatus, BackupFile, SearchHit, User,
   Attachment, Bill, BookResult, CashCount, DueItem, Entry, Load, LoadDetail, Loan, LoanDetail, Party, PartyDetail, Purchase, Rate,
   RateBoardRow, ReportResult, Settings, Summary,
 } from '@kanakku/shared';
@@ -15,9 +16,27 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  // Session ended (signed out elsewhere, PIN changed, restore): go back to the sign-in screen.
+  if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('kanakku:signed-out'));
   if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
   return data as T;
 }
+
+/** Send a file's raw bytes (backup restore, logo). */
+export async function uploadRaw<T = unknown>(path: string, file: File): Promise<T> {
+  const res = await fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
+  return data as T;
+}
+
+export const useAuthStatus = () => useQuery({ queryKey: ['auth'], queryFn: () => api<AuthStatus>('/auth/status'), staleTime: Infinity });
+export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('/users') });
+export const useActivity = (f: { user?: string; from?: string; to?: string }) =>
+  useQuery({ queryKey: ['activity', f], queryFn: () => api<Activity[]>('/activity' + qs(f)) });
+export const useBackups = () => useQuery({ queryKey: ['backups'], queryFn: () => api<BackupFile[]>('/backups') });
+export const useSearch = (q: string) =>
+  useQuery({ queryKey: ['search', q], queryFn: () => api<SearchHit[]>('/search' + qs({ q })), enabled: q.trim().length >= 2, staleTime: 5000 });
 
 const qs = (o: Record<string, string | number | undefined | null>) => {
   const p = new URLSearchParams();

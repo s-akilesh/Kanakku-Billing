@@ -5,6 +5,7 @@ import {
   TextField, Typography, alpha,
 } from '@mui/material';
 import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
@@ -47,8 +48,14 @@ export function LoanList({ loans }: { loans: Loan[] }) {
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography fontWeight={600} noWrap>{l.party_name}</Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
-              {t('k_' + l.kind)} · {formatMoney(l.principal)} @ {rateText(l, t)} · {formatDate(l.date)}{l.load_no ? ` · ${l.load_no}` : ''}
+              {t('k_' + l.kind)} · {formatMoney(l.principal)} @ {rateText(l, t)} · {formatDate(l.date)}
+              {l.allocated == null && l.allocations.length ? ` · ${l.allocations.map(a => a.load_no).join(', ')}` : ''}
             </Typography>
+            {l.allocated != null && (
+              <Typography variant="body2" sx={{ color: LOAN_COLOR }}>
+                {t('usedHere')}: <b>{formatMoney(l.allocated)}</b> · {t('interestShare')}: <b>{formatMoney(l.interest_share)}</b>
+              </Typography>
+            )}
           </Box>
           <Stack alignItems="flex-end" spacing={0.5}>
             <Money value={l.calc.total_due} color={l.status === 'closed' ? 'inherit' : 'given'} size={17} />
@@ -107,8 +114,12 @@ function LoanFormInner({ id, initial, loads }: { id?: string; initial?: LoanDeta
     kind: (initial?.kind || 'private') as LoanKind, principal: initial ? String(initial.principal) : '',
     interest_rate: initial ? String(initial.interest_rate) : '2', rate_period: (initial?.rate_period || 'month') as RatePeriod,
     mode: initial?.mode || 'cash',
-    date: initial?.date || today(), due_date: initial?.due_date || '', load_id: initial?.load_id ? String(initial.load_id) : sp.get('load') || '', notes: initial?.notes || '',
+    date: initial?.date || today(), due_date: initial?.due_date || '', notes: initial?.notes || '',
   });
+  const [used, setUsed] = useState<{ load_id: string; amount: string }[]>(
+    initial ? initial.allocations.map(a => ({ load_id: String(a.load_id), amount: String(a.amount) }))
+      : sp.get('load') ? [{ load_id: sp.get('load')!, amount: '' }] : []);
+  const usedTotal = used.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const [tried, setTried] = useState(false);
   const p = Number(f.principal) || 0, r = Number(f.interest_rate) || 0;
   const perMonth = f.rate_period === 'month' ? (p * r) / 100 : (p * r) / 100 / 12;
@@ -117,7 +128,10 @@ function LoanFormInner({ id, initial, loads }: { id?: string; initial?: LoanDeta
     ev.preventDefault();
     setTried(true);
     if (!party) return toast(t('choosePerson'), 'error');
-    save.mutate({ path: id ? `/loans/${id}` : '/loans', method: id ? 'PUT' : 'POST', body: { ...f, party_id: party } }, {
+    // A load row with no amount uses the rest of the loan.
+    const rest = Math.max(0, p - used.filter(x => x.amount).reduce((s, x) => s + Number(x.amount), 0));
+    const loads = used.filter(x => x.load_id).map(x => ({ load_id: x.load_id, amount: x.amount || String(rest) }));
+    save.mutate({ path: id ? `/loans/${id}` : '/loans', method: id ? 'PUT' : 'POST', body: { ...f, party_id: party, loads } }, {
       onSuccess: res => { toast(t('saved')); nav(`/loans/${res.id}`, { replace: true }); },
       onError: e => toast(e.message, 'error'),
     });
@@ -142,10 +156,27 @@ function LoanFormInner({ id, initial, loads }: { id?: string; initial?: LoanDeta
           <TextField label={t('date')} type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label={t('due')} type="date" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} InputLabelProps={{ shrink: true }} />
         </Stack>
-        <TextField select label={t('loanFor')} value={f.load_id} onChange={e => setF({ ...f, load_id: e.target.value })}>
-          <MenuItem value="">{t('noLoad')}</MenuItem>
-          {loads.filter(l => l.status !== 'closed' || String(l.id) === f.load_id).map(l => <MenuItem key={l.id} value={String(l.id)}>{l.load_no} · {l.goods}</MenuItem>)}
-        </TextField>
+        <Box>
+          <FieldLabel>{t('loadsUsed')}</FieldLabel>
+          <Stack spacing={1.25}>
+            {used.map((x, i) => (
+              <Stack key={i} direction="row" spacing={1.25} alignItems="center">
+                <TextField select size="small" label={t('load')} value={x.load_id} sx={{ flex: 2 }}
+                  onChange={e => setUsed(u => u.map((y, j) => (j === i ? { ...y, load_id: e.target.value } : y)))}>
+                  {loads.filter(l => l.status !== 'closed' || used.some(y => y.load_id === String(l.id))).map(l => (
+                    <MenuItem key={l.id} value={String(l.id)} disabled={used.some((y, j) => j !== i && y.load_id === String(l.id))}>{l.load_no} · {l.goods}</MenuItem>
+                  ))}
+                </TextField>
+                <TextField size="small" type="number" label={t('amount')} value={x.amount} placeholder={p ? String(Math.max(0, p - usedTotal)) : ''} sx={{ flex: 1 }}
+                  onChange={e => setUsed(u => u.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))}
+                  inputProps={{ min: 0, step: '0.01' }} InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }} />
+                <IconButton onClick={() => setUsed(u => u.filter((_, j) => j !== i))}><CloseRounded /></IconButton>
+              </Stack>
+            ))}
+          </Stack>
+          <Button startIcon={<AddRounded />} onClick={() => setUsed(u => [...u, { load_id: '', amount: '' }])} sx={{ mt: 1 }}>{t('addLoad')}</Button>
+          {usedTotal > p + 0.005 && <Typography color="error" variant="body2">{formatMoney(usedTotal)} &gt; {formatMoney(p)}</Typography>}
+        </Box>
         <TextField label={t('notes')} multiline minRows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
       </FormCard>
       <SaveBar saving={save.isPending} />
@@ -196,7 +227,12 @@ export function LoanView() {
         [t('date'), `${formatDate(l.date)} · ${t('days', { n: c.days })}`],
         [t('due'), l.due_date ? formatDate(l.due_date) : t('noDueDate')],
       ];
-      if (l.load_no) rows.push([t('loanFor'), <RouterLink to={`/loads/${l.load_id}`}>{l.load_no} · {l.load_goods}</RouterLink>]);
+      rows.push([t('loadsUsed'), l.allocations.length ? (
+        <Stack spacing={0.5}>{l.allocations.map(a => (
+          <Box key={a.load_id}><RouterLink to={`/loads/${a.load_id}`}>{a.load_no} · {a.goods}</RouterLink>
+            <Typography component="span" variant="body2" color="text.secondary"> — {formatMoney(a.amount)} · {t('interestShare')} {formatMoney(l.principal ? (c.interest_total * a.amount) / l.principal : 0)}</Typography></Box>
+        ))}</Stack>
+      ) : <Typography color="text.secondary">{t('notAllocated')}</Typography>]);
       if (l.notes) rows.push([t('notes'), l.notes]);
 
       return (

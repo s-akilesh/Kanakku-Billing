@@ -16,7 +16,7 @@ const validOwner = (q: OwnerQ['Querystring']) =>
 
 export default async function misc(app: FastifyInstance) {
   // Home screen numbers
-  app.get('/api/summary', (): Summary => {
+  app.get('/api/summary', (req): Summary => {
     const { items } = allocate();
     const month = today().slice(0, 7);
     // Advance adjustments move no cash, so they are left out of the month's money in/out.
@@ -24,10 +24,12 @@ export default async function misc(app: FastifyInstance) {
     const balances = all<{ b: number }>(`SELECT ROUND(${BALANCE_SQL},2) AS b FROM parties p`).map(r => r.b);
     const late = items.filter(i => i.overdue);
     const loans = decorateLoans(all(`${LOAN_SELECT} WHERE n.status='open'`));
+    const owner = req.user?.role === 'owner';
     return {
-      cash_balance: balanceOn('cash', today()), bank_balance: balanceOn('bank', today()),
+      // Staff don't see the cash box, bank or loans.
+      cash_balance: owner ? balanceOn('cash', today()) : 0, bank_balance: owner ? balanceOn('bank', today()) : 0,
       to_pay_farmers: sum(allocatePayables().items, i => i.pending),
-      loans_due: sum(loans, l => l.calc.total_due), loans_open: loans.length, loans_late: loans.filter(l => l.overdue || l.due_soon).length,
+      loans_due: owner ? sum(loans, l => l.calc.total_due) : 0, loans_open: owner ? loans.length : 0, loans_late: owner ? loans.filter(l => l.overdue || l.due_soon).length : 0,
       month_purchases: get(`SELECT COALESCE(SUM(total),0) AS s FROM purchases WHERE substr(date,1,7)=?`, month).s,
       to_collect: sum(balances.filter(b => b > 0), b => b),
       to_give: sum(balances.filter(b => b < 0), b => -b),
@@ -43,7 +45,7 @@ export default async function misc(app: FastifyInstance) {
   app.get('/api/settings', () => Object.fromEntries(all('SELECT key, value FROM settings').map(r => [r.key, r.value])));
   app.put<{ Body: Record<string, unknown> }>('/api/settings', req => {
     const body = req.body || {};
-    for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in body) setSetting(k, String(body[k] ?? '').trim());
+    for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in body && k !== 'logo_file') setSetting(k, String(body[k] ?? '').trim());
     return { ok: true };
   });
 

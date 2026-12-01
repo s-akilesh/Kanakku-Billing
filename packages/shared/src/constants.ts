@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS = {
   opening_cash: '0',
   opening_bank: '0',
   books_from: '',
+  logo_file: '',
   bill_footer: 'Thank you! / நன்றி!',
 };
 export type Settings = typeof DEFAULT_SETTINGS;

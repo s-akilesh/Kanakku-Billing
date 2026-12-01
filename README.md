@@ -23,6 +23,10 @@ All data stays on this PC in `data/` (`billing.db` + `uploads/`). Use **Settings
 - **Reports** for any period: P&L (with loan interest for that period), month by month, profit by vegetable, farmer and buyer summaries, and how long dues are pending. Each table downloads to Excel; the page prints or saves as PDF.
 - **WhatsApp**: send a bill, a farmer's purchase summary, or a payment reminder in one tap.
 - **Market rates**: record daily rates per vegetable and market, with change since last time and a trend line.
+- **Sign-in with PIN**: the first run asks for the owner's name and PIN. The owner adds staff in **Users**. Staff can enter purchases, bills, payments and loads, but cannot see reports, loans, the cash book or settings, and cannot delete. Five wrong PINs lock that user for 5 minutes.
+- **Activity log**: every add, change, delete and sign-in is recorded with who and when (PINs are never stored in the log).
+- **Backups**: one automatic backup per day (the last 14 are kept in `data/backups`), **Back up now**, download any backup, and restore from a backup or an uploaded file. A safety copy is taken before every restore. Photos and files in `data/uploads` are not inside the database backup; copy that folder too.
+- **Search** everything with the search box or **Ctrl+K**; **shop logo** on printed bills; one loan can be shared by several loads (interest split by amount).
 
 ## Tech stack
 | Layer | Choice |
@@ -48,7 +52,8 @@ data/       database + uploaded files (not in git)
 ```powershell
 npm install          # once
 npm run dev          # API on :4321 + Vite dev server on :5173 (hot reload)
-npm run build        # typecheck everything, build web + bundle server
+npm test             # automated tests: interest maths, full trade flow, permissions, backup/restore
+npm run build        # typecheck, run tests, build web + bundle server
 npm start            # run the built app on :4321
 ```
 - All screen text is in `apps/web/src/i18n/en.ts` and `ta.ts`.

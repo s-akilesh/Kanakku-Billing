@@ -109,6 +109,8 @@ export const loanInput = z.object({
   date: optDate.default(null),
   due_date: optDate.default(null),
   load_id: optId.default(null),
+  /** Loads this money paid for, with how much went to each. */
+  loads: z.array(z.object({ load_id: optId, amount: money('Amount for load').transform(v => v ?? 0) })).default([]),
   mode: optStr.default(null),
   notes: optStr.default(null),
 });
@@ -129,6 +131,19 @@ export const rateInput = z.object({
   rate: money('Rate').refine(v => v != null && v > 0, 'Enter the rate'),
   unit: optStr.default(null),
   notes: optStr.default(null),
+});
+
+const pin = z.preprocess(v => (v == null ? v : String(v).trim()), z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits'));
+export const userInput = z.object({
+  name: optStr.refine(v => !!v, 'Name is required'),
+  pin,
+  role: z.enum(['owner', 'staff']).default('staff'),
+});
+export const userUpdateInput = z.object({
+  name: optStr.optional(),
+  pin: pin.optional().or(z.literal('').transform(() => undefined)),
+  role: z.enum(['owner', 'staff']).optional(),
+  active: z.preprocess(v => (v == null ? undefined : v ? 1 : 0), z.number().optional()),
 });
 
 export const loanPaymentInput = z.object({

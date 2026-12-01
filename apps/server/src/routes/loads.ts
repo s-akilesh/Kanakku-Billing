@@ -3,7 +3,7 @@ import { loadInput, loadUpdateInput, round2, settleInput, today, type BillItem, 
 import { all, bad, exists, get, getSetting, insert, notFound, run, setSetting, tx, update } from '../db';
 import {
   BILL_SELECT, decorateBills, decorateEntries, decorateLoans, decoratePurchases, deleteAttachments, ENTRY_SELECT,
-  interestByLoad, LOAD_MONEY, LOAN_SELECT, PURCHASE_SELECT, sum,
+  interestByLoad, interestShare, LOAD_MONEY, LOAN_SELECT, PURCHASE_SELECT, sum,
 } from '../money';
 
 type Id = { Params: { id: string } };
@@ -61,7 +61,11 @@ export default async function loads(app: FastifyInstance) {
     return {
       ...l, entries, bills, purchases, qty, expenses_by_category: byCat,
       collected: sum(bills, b => b.paid || 0), paid_to_farmers: sum(purchases, p => p.paid || 0),
-      loans: decorateLoans(all(`${LOAN_SELECT} WHERE n.load_id=? ORDER BY n.date`, l.id)),
+      // Loans that paid for this load, with the part used here and its share of interest.
+      loans: decorateLoans(all(`${LOAN_SELECT} WHERE n.id IN (SELECT loan_id FROM loan_loads WHERE load_id=?) ORDER BY n.date`, l.id)).map(n => {
+        const allocated = n.allocations.find(a => a.load_id === l.id)?.amount || 0;
+        return { ...n, allocated, interest_share: interestShare(n, allocated) };
+      }),
       updates: all('SELECT * FROM load_updates WHERE load_id=? ORDER BY date, id', l.id),
     };
   });
@@ -80,6 +84,7 @@ export default async function loads(app: FastifyInstance) {
     run('UPDATE bills SET load_id=NULL WHERE load_id=?', id);
     run('UPDATE purchases SET load_id=NULL WHERE load_id=?', id);
     run('UPDATE loans SET load_id=NULL WHERE load_id=?', id);
+    run('DELETE FROM loan_loads WHERE load_id=?', id);
     run('DELETE FROM load_updates WHERE load_id=?', id);
     deleteAttachments('load', id);
     run('DELETE FROM loads WHERE id=?', id);

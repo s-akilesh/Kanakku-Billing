@@ -13,6 +13,7 @@ import { LoanForm, LoansPage, LoanView } from './pages/Loans';
 import { BooksPage } from './pages/Books';
 import { ReportsPage } from './pages/Reports';
 import { RatesPage } from './pages/Rates';
+import { ActivityPage, UsersPage } from './pages/Users';
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -56,6 +57,8 @@ export function App() {
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/rates" element={<RatesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/activity" element={<ActivityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
