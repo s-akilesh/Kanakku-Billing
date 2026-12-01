@@ -10,6 +10,8 @@ const PRESETS = {
   yesterday: () => { const d = new Date(Date.now() - 864e5); return [iso(d), iso(d)]; },
   thisWeek: () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [iso(d), today()]; },
   thisMonth: () => [today().slice(0, 8) + '01', today()],
+  last3: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 2, 1)), today()]; },
+  last6: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 5, 1)), today()]; },
   lastMonth: () => { const d = new Date(); const first = new Date(d.getFullYear(), d.getMonth() - 1, 1); const last = new Date(d.getFullYear(), d.getMonth(), 0); return [iso(first), iso(last)]; },
   thisYear: () => [today().slice(0, 4) + '-01-01', today()],
 } as const;

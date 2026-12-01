@@ -192,6 +192,8 @@ export interface ReportResult {
   farmers: { party_id: number; name: string; bills: number; qty: number; amount: number; avg_rate: number; paid: number; pending: number }[];
   buyers: { party_id: number; name: string; bills: number; qty: number; amount: number; paid: number; pending: number; written_off: number }[];
   ageing: { receivable: AgeBuckets; payable: AgeBuckets };
+  expense_by_category: { category: string; amount: number }[];
+  counts: { bills: number; purchases: number; loads: number; buyers: number; farmers: number };
 }
 export interface AgeBuckets { d0_30: number; d31_60: number; d61_90: number; d90: number; total: number }
 

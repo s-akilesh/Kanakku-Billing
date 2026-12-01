@@ -1,24 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import MenuOpenRounded from '@mui/icons-material/MenuOpenRounded';
-import { Divider, Menu, MenuItem } from '@mui/material';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import LogoutRounded from '@mui/icons-material/LogoutRounded';
-import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
-import HistoryRounded from '@mui/icons-material/HistoryRounded';
-import DesignServicesRounded from '@mui/icons-material/DesignServicesRounded';
-import { useIsOwner, useMe, useSignOut } from '../auth';
-import { SearchDialog, useSearchShortcut } from '../components/Search';
-import MenuRounded from '@mui/icons-material/MenuRounded';
-import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
-import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
-import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
-import AssessmentRounded from '@mui/icons-material/AssessmentRounded';
-import ShowChartRounded from '@mui/icons-material/ShowChartRounded';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  AppBar, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Drawer, IconButton, List, ListItemButton,
-  ListItemIcon, ListItemText, Paper, Stack, Toolbar, Tooltip, Typography, useMediaQuery, useTheme,
+  AppBar, Avatar, Badge, BottomNavigation, BottomNavigationAction, Box, Breadcrumbs, Button, Divider, Drawer, IconButton, List,
+  ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Paper, Stack, Toolbar, Tooltip, Typography,
+  useMediaQuery, useTheme,
 } from '@mui/material';
 import SpaceDashboardRounded from '@mui/icons-material/SpaceDashboardRounded';
 import GroupRounded from '@mui/icons-material/GroupRounded';
@@ -29,12 +15,42 @@ import ListAltRounded from '@mui/icons-material/ListAltRounded';
 import SettingsRounded from '@mui/icons-material/SettingsRounded';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
 import CurrencyRupeeRounded from '@mui/icons-material/CurrencyRupeeRounded';
+import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
+import AssessmentRounded from '@mui/icons-material/AssessmentRounded';
+import ShowChartRounded from '@mui/icons-material/ShowChartRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import LogoutRounded from '@mui/icons-material/LogoutRounded';
+import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
+import HistoryRounded from '@mui/icons-material/HistoryRounded';
+import DesignServicesRounded from '@mui/icons-material/DesignServicesRounded';
+import MenuRounded from '@mui/icons-material/MenuRounded';
+import MenuOpenRounded from '@mui/icons-material/MenuOpenRounded';
+import AddRounded from '@mui/icons-material/AddRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import HomeRounded from '@mui/icons-material/HomeRounded';
+import NavigateNextRounded from '@mui/icons-material/NavigateNextRounded';
+import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
+import SavingsRounded from '@mui/icons-material/SavingsRounded';
+import LocalGasStationRounded from '@mui/icons-material/LocalGasStationRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
+import { formatMoney } from '@kanakku/shared';
+import { useIsOwner, useMe, useSignOut } from '../auth';
+import { SearchDialog, useSearchShortcut } from '../components/Search';
+import { useDues, useLoans, usePayables } from '../api';
+import { tone } from '../theme';
 
-const DRAWER = 252;
+const DRAWER = 256;
 const MINI = 76;
+const TOPBAR = 64;
 const NAV_BG = 'linear-gradient(180deg, #0f6b4f 0%, #0b5a42 55%, #0a4d39 100%)';
 const ON_DARK = 'rgba(255,255,255,.82)';
-const NAV = [
+
+type NavItem = { to: string; key: string; icon: JSX.Element; owner?: boolean };
+const NAV: NavItem[] = [
   { to: '/', key: 'home', icon: <SpaceDashboardRounded /> },
   { to: '/dues', key: 'dues', icon: <AccountBalanceWalletRounded /> },
   { to: '/people', key: 'people', icon: <GroupRounded /> },
@@ -51,6 +67,15 @@ const NAV = [
   { to: '/activity', key: 'activity', icon: <HistoryRounded />, owner: true },
   { to: '/settings', key: 'settings', icon: <SettingsRounded />, owner: true },
 ];
+/** Side menu sections, like any business system: what you look at, trade, money, people, insight, admin. */
+const GROUPS: { key: string; items: string[] }[] = [
+  { key: 'navOverview', items: ['/', '/dues'] },
+  { key: 'navTrading', items: ['/loads', '/purchases', '/bills', '/rates'] },
+  { key: 'navMoney', items: ['/loans', '/books', '/entries'] },
+  { key: 'navContacts', items: ['/people'] },
+  { key: 'navInsights', items: ['/reports'] },
+  { key: 'navAdmin', items: ['/templates', '/users', '/activity', '/settings'] },
+];
 const MOBILE_TABS = ['/', '/dues', '/people', '/loads', '/bills'];
 const useNav = () => { const owner = useIsOwner(); return NAV.filter(n => owner || !n.owner); };
 
@@ -60,6 +85,296 @@ const activeKey = (path: string) => {
   return seg === 'new' ? '/entries' : NAV.find(n => n.to === '/' + seg)?.to || '/';
 };
 
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+
+// ---------- Small shared pieces ----------
+function Brand({ compact, light, iconOnly }: { compact?: boolean; light?: boolean; iconOnly?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Stack direction="row" spacing={1.25} alignItems="center" component={RouterLink} to="/" sx={{ textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
+      <Avatar variant="rounded" sx={{ bgcolor: light ? '#fff' : 'primary.main', color: light ? 'primary.main' : '#fff', width: 38, height: 38, borderRadius: 2.5 }}>
+        <CurrencyRupeeRounded />
+      </Avatar>
+      {!iconOnly && (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography fontWeight={800} fontSize={18} lineHeight={1.1} noWrap>{t('appName')}</Typography>
+          {!compact && <Typography variant="caption" lineHeight={1.1} noWrap sx={{ color: light ? 'rgba(255,255,255,.7)' : 'text.secondary', display: 'block' }}>{t('appTagline')}</Typography>}
+        </Box>
+      )}
+    </Stack>
+  );
+}
+
+function LangToggle({ iconOnly }: { iconOnly?: boolean }) {
+  const { i18n } = useTranslation();
+  const next = i18n.language === 'ta' ? 'en' : 'ta';
+  const label = next === 'en' ? 'English' : 'தமிழ்';
+  if (iconOnly) return <Tooltip title={label}><IconButton onClick={() => i18n.changeLanguage(next)}><TranslateRounded /></IconButton></Tooltip>;
+  return (
+    <Button variant="outlined" color="inherit" startIcon={<TranslateRounded />} onClick={() => i18n.changeLanguage(next)}
+      sx={{ borderColor: 'divider', bgcolor: 'background.paper', fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</Button>
+  );
+}
+
+// ---------- Top bar menus ----------
+const NEW_ITEMS = [
+  { to: '/purchases/new', key: 'buy', icon: <ShoppingBasketRounded />, color: tone.spent },
+  { to: '/bills/new', key: 'makeBill', icon: <ReceiptLongRounded />, color: tone.bill },
+  { to: '/new/given', key: 'gave', icon: <PaymentsRounded />, color: tone.given },
+  { to: '/new/received', key: 'got', icon: <SavingsRounded />, color: tone.received },
+  { to: '/new/spent', key: 'spent', icon: <LocalGasStationRounded />, color: '#b45309' },
+  { to: '/loads/new', key: 'newLoad', icon: <LocalShippingRounded />, color: tone.load },
+  { to: '/loans/new', key: 'newLoan', icon: <AccountBalanceRounded />, color: '#0f5f8a', owner: true },
+];
+
+function NewMenu() {
+  const { t } = useTranslation();
+  const owner = useIsOwner();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Button variant="contained" startIcon={<AddRounded />} endIcon={<KeyboardArrowDownRounded />} onClick={e => setAnchor(e.currentTarget)} sx={{ whiteSpace: 'nowrap' }}>
+        {t('newMenu')}
+      </Button>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { mt: 1, minWidth: 240 } } }}>
+        {NEW_ITEMS.filter(i => owner || !i.owner).map(i => (
+          <MenuItem key={i.to} component={RouterLink} to={i.to} onClick={() => setAnchor(null)} sx={{ py: 1.1 }}>
+            <ListItemIcon sx={{ color: i.color }}>{i.icon}</ListItemIcon>{t(i.key)}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+/** Things that need attention now: late money to collect, late farmer bills, loans due. */
+function useAlerts() {
+  const owner = useIsOwner();
+  const dues = useDues({ late: true });
+  const pay = usePayables({ late: true });
+  const loans = useLoans(true);
+  const items = [
+    ...(dues.data || []).map(d => ({ key: `d${d.kind}${d.id}`, to: `/${d.kind === 'bill' ? 'bills' : 'entries'}/${d.id}`, tone: tone.late, kind: 'collect' as const, name: d.party_name || '', amount: d.pending, days: d.days_late })),
+    ...(pay.data || []).map(d => ({ key: `p${d.id}`, to: `/purchases/${d.id}`, tone: tone.spent, kind: 'pay' as const, name: d.party_name || '', amount: d.pending, days: d.days_late })),
+    ...(owner ? (loans.data || []).filter(l => l.overdue || l.due_soon).map(l => ({ key: `l${l.id}`, to: `/loans/${l.id}`, tone: '#0f5f8a', kind: 'loan' as const, name: l.party_name, amount: l.calc.total_due, days: 0 })) : []),
+  ];
+  return items.sort((a, b) => b.days - a.days);
+}
+
+function AlertsMenu() {
+  const { t } = useTranslation();
+  const alerts = useAlerts();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Tooltip title={t('notifications')}>
+        <IconButton onClick={e => setAnchor(e.currentTarget)}>
+          <Badge badgeContent={alerts.length} color="error" max={99}><NotificationsNoneRounded /></Badge>
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { mt: 1, width: 360, maxHeight: 460 } } }}>
+        <Box sx={{ px: 2, py: 1.25 }}><Typography fontWeight={700}>{t('notifications')}</Typography></Box>
+        <Divider />
+        {!alerts.length && (
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 2, py: 2, color: 'text.secondary' }}>
+            <CheckCircleRounded sx={{ color: tone.received }} /><Typography>{t('noNotifications')}</Typography>
+          </Stack>
+        )}
+        {alerts.slice(0, 30).map(a => (
+          <MenuItem key={a.key} component={RouterLink} to={a.to} onClick={() => setAnchor(null)} sx={{ py: 1.25, gap: 1.5, alignItems: 'flex-start', whiteSpace: 'normal' }}>
+            <Box sx={{ mt: 0.5, width: 8, height: 8, borderRadius: '50%', bgcolor: a.tone, flexShrink: 0 }} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography fontWeight={600} noWrap>{a.name}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t(a.kind === 'collect' ? 'alertCollect' : a.kind === 'pay' ? 'alertPay' : 'alertLoan')}
+                {a.days ? ` · ${t('daysLate', { n: a.days })}` : ''}
+              </Typography>
+            </Box>
+            <Typography fontWeight={700} sx={{ color: a.tone, whiteSpace: 'nowrap' }}>{formatMoney(a.amount)}</Typography>
+          </MenuItem>
+        ))}
+        {alerts.length > 0 && <Divider />}
+        {alerts.length > 0 && (
+          <Box sx={{ px: 1, py: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
+            <Button size="small" component={RouterLink} to="/dues?late=1" onClick={() => setAnchor(null)} startIcon={<ScheduleRounded />}>{t('dues')}</Button>
+          </Box>
+        )}
+      </Menu>
+    </>
+  );
+}
+
+function AccountMenu() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const owner = useIsOwner();
+  const signOut = useSignOut();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const go = (to: string, key: string, icon: JSX.Element) => (
+    <MenuItem component={RouterLink} to={to} onClick={() => setAnchor(null)} sx={{ py: 1.1 }}><ListItemIcon>{icon}</ListItemIcon>{t(key)}</MenuItem>
+  );
+  return (
+    <>
+      <Button onClick={e => setAnchor(e.currentTarget)} color="inherit" endIcon={<KeyboardArrowDownRounded />} sx={{ pl: 0.75, pr: 1.25, gap: 0.5, borderRadius: 6 }}>
+        <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main', fontSize: 13, fontWeight: 700 }}>{initialsOf(me.name)}</Avatar>
+        <Box sx={{ textAlign: 'left', display: { md: 'none', lg: 'block' }, ml: 0.5 }}>
+          <Typography fontWeight={700} fontSize={14} lineHeight={1.2} noWrap sx={{ maxWidth: 140 }}>{me.name}</Typography>
+          <Typography variant="caption" color="text.secondary" lineHeight={1.1}>{t(me.role)}</Typography>
+        </Box>
+      </Button>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { mt: 1, minWidth: 240 } } }}>
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 2, py: 1.5 }}>
+          <Avatar sx={{ bgcolor: 'primary.main', fontWeight: 700 }}>{initialsOf(me.name)}</Avatar>
+          <Box><Typography fontWeight={700}>{me.name}</Typography><Typography variant="body2" color="text.secondary">{t(me.role)}</Typography></Box>
+        </Stack>
+        <Divider />
+        {owner && go('/settings', 'settings', <SettingsRounded />)}
+        {owner && go('/users', 'users', <ManageAccountsRounded />)}
+        {owner && go('/activity', 'activity', <HistoryRounded />)}
+        {owner && <Divider />}
+        <MenuItem onClick={() => { setAnchor(null); void signOut(); }} sx={{ py: 1.1, color: 'error.main' }}>
+          <ListItemIcon sx={{ color: 'inherit' }}><LogoutRounded /></ListItemIcon>{t('signOut')}
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+/** Home › Section › Page, worked out from the address. */
+function PageTrail() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const parts = pathname.split('/').filter(Boolean);
+  const crumbs: { label: string; to?: string }[] = [];
+  if (parts[0] === 'new') {
+    crumbs.push({ label: t('entries'), to: '/entries' }, { label: t(`${parts[1]}Title`, { defaultValue: t('bc_new') }) });
+  } else if (parts.length) {
+    const section = NAV.find(n => n.to === '/' + parts[0]);
+    crumbs.push({ label: section ? t(section.key) : parts[0], to: parts.length > 1 ? '/' + parts[0] : undefined });
+    if (parts[1] === 'new') crumbs.push({ label: t('bc_new') });
+    else if (parts[1]) {
+      crumbs.push({ label: t('bc_details'), to: parts[2] ? `/${parts[0]}/${parts[1]}` : undefined });
+      if (parts[2] === 'edit') crumbs.push({ label: t('bc_edit') });
+    }
+  }
+  return (
+    <Breadcrumbs separator={<NavigateNextRounded fontSize="small" />} sx={{ minWidth: 0, '& ol': { flexWrap: 'nowrap' } }}>
+      <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', color: crumbs.length ? 'text.secondary' : 'text.primary', textDecoration: 'none', '&:hover': { color: 'primary.main' } }}>
+        <HomeRounded fontSize="small" sx={{ mr: 0.5 }} />{!crumbs.length && <Typography fontWeight={700}>{t('home')}</Typography>}
+      </Box>
+      {crumbs.map((c, i) => c.to
+        ? <Typography key={i} component={RouterLink} to={c.to} color="text.secondary" noWrap sx={{ textDecoration: 'none', '&:hover': { color: 'primary.main' } }}>{c.label}</Typography>
+        : <Typography key={i} fontWeight={700} color="text.primary" noWrap>{c.label}</Typography>)}
+    </Breadcrumbs>
+  );
+}
+
+function TopBar({ openSearch }: { openSearch: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <AppBar position="sticky" color="inherit" elevation={0} className="no-print"
+      sx={{ height: TOPBAR, justifyContent: 'center', borderBottom: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,.94)', backdropFilter: 'blur(8px)' }}>
+      <Toolbar sx={{ gap: 1.5, px: { md: 3 }, minHeight: `${TOPBAR}px !important` }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}><PageTrail /></Box>
+        <Button onClick={openSearch} color="inherit" startIcon={<SearchRounded />}
+          sx={{ width: { md: 220, lg: 300 }, justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 400, border: 1, borderColor: 'divider', bgcolor: '#f6f8f7', '&:hover': { bgcolor: '#eef2f0' } }}>
+          <Box component="span" sx={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('searchAll')}</Box>
+          <Box component="span" sx={{ fontSize: 12, px: 0.75, borderRadius: 1, bgcolor: '#e6ebe8', ml: 1 }}>Ctrl K</Box>
+        </Button>
+        <NewMenu />
+        <AlertsMenu />
+        <LangToggle iconOnly />
+        <Divider orientation="vertical" flexItem sx={{ my: 1.5 }} />
+        <AccountMenu />
+      </Toolbar>
+    </AppBar>
+  );
+}
+
+// ---------- Side menu ----------
+/** Open / folded side menu, remembered between visits. Ctrl+B toggles it. */
+function useNavFolded() {
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem('nav-folded') === '1'; } catch { return false; } });
+  const toggle = useCallback(() => setFolded(v => {
+    try { localStorage.setItem('nav-folded', v ? '0' : '1'); } catch { /* private mode */ }
+    return !v;
+  }), []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggle(); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [toggle]);
+  return [folded, toggle] as const;
+}
+
+function SideNav({ nav, active }: { nav: NavItem[]; active: string }) {
+  const { t } = useTranslation();
+  const [folded, toggle] = useNavFolded();
+  const width = folded ? MINI : DRAWER;
+  const allowed = new Set(nav.map(n => n.to));
+  const item = {
+    color: ON_DARK, borderRadius: 2.5, minHeight: 42, position: 'relative' as const,
+    '& .MuiListItemIcon-root': { color: 'inherit' },
+    '&:hover': { bgcolor: 'rgba(255,255,255,.08)', color: '#fff' },
+    '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'rgba(255,255,255,.18)', color: '#fff' },
+    '&.Mui-selected::before': { content: '""', position: 'absolute', left: -12, top: 10, bottom: 10, width: 4, borderRadius: 2, bgcolor: '#fff' },
+  };
+  return (
+    <Drawer variant="permanent" className="no-print"
+      sx={{
+        width, flexShrink: 0, transition: 'width .2s ease',
+        '& .MuiDrawer-paper': { width, boxSizing: 'border-box', border: 0, overflowX: 'hidden', transition: 'width .2s ease', background: NAV_BG, color: '#fff' },
+      }}>
+      <Box sx={{ height: TOPBAR, display: 'flex', alignItems: 'center', justifyContent: folded ? 'center' : 'flex-start', px: folded ? 0 : 2.5, borderBottom: '1px solid rgba(255,255,255,.12)', flexShrink: 0 }}>
+        <Brand light iconOnly={folded} />
+      </Box>
+
+      <List sx={{
+        flex: 1, overflowY: 'auto', overflowX: 'hidden', px: folded ? 1.25 : 1.5, pt: 1,
+        scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,.3) transparent',
+      }}>
+        {GROUPS.map((g, gi) => {
+          const items = g.items.filter(to => allowed.has(to)).map(to => nav.find(n => n.to === to)!);
+          if (!items.length) return null;
+          return (
+            <Fragment key={g.key}>
+              {folded
+                ? gi > 0 && <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,.14)' }} />
+                : <ListSubheader disableSticky sx={{ bgcolor: 'transparent', color: 'rgba(255,255,255,.55)', fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', lineHeight: '28px', mt: gi ? 1 : 0, px: 1.5 }}>
+                    {t(g.key)}
+                  </ListSubheader>}
+              {items.map(n => {
+                const on = active === n.to;
+                const link = (
+                  <ListItemButton key={n.to} component={RouterLink} to={n.to} selected={on}
+                    sx={{ ...item, py: 0.6, mb: 0.25, justifyContent: folded ? 'center' : 'flex-start', px: folded ? 0 : 1.5 }}>
+                    <ListItemIcon sx={{ minWidth: folded ? 0 : 38 }}>{n.icon}</ListItemIcon>
+                    {!folded && <ListItemText primary={t(n.key)} primaryTypographyProps={{ fontWeight: on ? 700 : 500, fontSize: 14.5, noWrap: true }} />}
+                  </ListItemButton>
+                );
+                return folded ? <Tooltip key={n.to} title={t(n.key)} placement="right">{link}</Tooltip> : link;
+              })}
+            </Fragment>
+          );
+        })}
+      </List>
+
+      <Box sx={{ borderTop: '1px solid rgba(255,255,255,.12)', p: 1.25, display: 'flex', alignItems: 'center', justifyContent: folded ? 'center' : 'space-between' }}>
+        {!folded && <Typography variant="caption" sx={{ color: 'rgba(255,255,255,.55)', pl: 1 }}>{t('appName')} · v{__APP_VERSION__}</Typography>}
+        <Tooltip title={`${folded ? t('showMenu') : t('hideMenu')} (Ctrl+B)`} placement="right">
+          <IconButton onClick={toggle} sx={{ color: ON_DARK, '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,.1)' } }}>
+            {folded ? <MenuRounded /> : <MenuOpenRounded />}
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Drawer>
+  );
+}
+
+// ---------- Phone ----------
 function MoreMenu() {
   const { t } = useTranslation();
   const me = useMe();
@@ -84,146 +399,7 @@ function MoreMenu() {
   );
 }
 
-function Brand({ compact, light, iconOnly }: { compact?: boolean; light?: boolean; iconOnly?: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <Stack direction="row" spacing={1.25} alignItems="center" component={RouterLink} to="/" sx={{ textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
-      <Avatar variant="rounded" sx={{ bgcolor: light ? '#fff' : 'primary.main', color: light ? 'primary.main' : '#fff', width: 38, height: 38, borderRadius: 2.5 }}>
-        <CurrencyRupeeRounded />
-      </Avatar>
-      {!iconOnly && (
-        <Box sx={{ minWidth: 0 }}>
-          <Typography fontWeight={800} fontSize={18} lineHeight={1.1} noWrap>{t('appName')}</Typography>
-          {!compact && <Typography variant="caption" lineHeight={1.1} noWrap sx={{ color: light ? 'rgba(255,255,255,.7)' : 'text.secondary', display: 'block' }}>{t('appTagline')}</Typography>}
-        </Box>
-      )}
-    </Stack>
-  );
-}
-
-function LangToggle({ light, iconOnly }: { light?: boolean; iconOnly?: boolean }) {
-  const { i18n } = useTranslation();
-  const next = i18n.language === 'ta' ? 'en' : 'ta';
-  const label = next === 'en' ? 'English' : 'தமிழ்';
-  if (iconOnly) return (
-    <Tooltip title={label} placement="right"><IconButton onClick={() => i18n.changeLanguage(next)} sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,.1)' }}><TranslateRounded /></IconButton></Tooltip>
-  );
-  return (
-    <Button variant="outlined" color="inherit" startIcon={<TranslateRounded />} onClick={() => i18n.changeLanguage(next)}
-      sx={light ? { borderColor: 'rgba(255,255,255,.35)', color: '#fff', fontWeight: 700, '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,.08)' } }
-        : { borderColor: 'divider', bgcolor: 'background.paper', fontWeight: 700 }}>
-      {label}
-    </Button>
-  );
-}
-
-function UserBox({ mini }: { mini?: boolean }) {
-  const { t } = useTranslation();
-  const me = useMe();
-  const signOut = useSignOut();
-  if (mini) return (
-    <Stack alignItems="center" spacing={1} sx={{ mb: 1 }}>
-      <Tooltip title={`${me.name} · ${t(me.role)}`} placement="right"><Avatar sx={{ width: 36, height: 36, bgcolor: '#fff', color: 'primary.main', fontWeight: 700, fontSize: 14 }}>
-        {me.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase()).join('')}</Avatar></Tooltip>
-      <Tooltip title={t('signOut')} placement="right"><IconButton size="small" onClick={() => void signOut()} sx={{ color: ON_DARK }}><LogoutRounded fontSize="small" /></IconButton></Tooltip>
-    </Stack>
-  );
-  return (
-    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ px: 1, py: 1, mb: 1, borderRadius: 2, bgcolor: 'rgba(255,255,255,.1)' }}>
-      <Avatar sx={{ width: 34, height: 34, bgcolor: '#fff', color: 'primary.main', fontWeight: 700, fontSize: 13 }}>
-        {me.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase()).join('')}</Avatar>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography fontWeight={700} noWrap>{me.name}</Typography>
-        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,.7)' }}>{t(me.role)}</Typography>
-      </Box>
-      <Tooltip title={t('signOut')}><IconButton size="small" onClick={() => void signOut()} sx={{ color: ON_DARK }}><LogoutRounded fontSize="small" /></IconButton></Tooltip>
-    </Stack>
-  );
-}
-
-/** Open / folded side menu, remembered between visits. Ctrl+B toggles it. */
-function useNavFolded() {
-  const [folded, setFolded] = useState(() => { try { return localStorage.getItem('nav-folded') === '1'; } catch { return false; } });
-  const toggle = useCallback(() => setFolded(v => {
-    try { localStorage.setItem('nav-folded', v ? '0' : '1'); } catch { /* private mode */ }
-    return !v;
-  }), []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggle(); } };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [toggle]);
-  return [folded, toggle] as const;
-}
-
-function SideNav({ nav, active, openSearch }: { nav: ReturnType<typeof useNav>; active: string; openSearch: () => void }) {
-  const { t } = useTranslation();
-  const [folded, toggle] = useNavFolded();
-  const width = folded ? MINI : DRAWER;
-  const item = {
-    color: ON_DARK, borderRadius: 2.5, minHeight: 44, position: 'relative' as const,
-    '& .MuiListItemIcon-root': { color: 'inherit' },
-    '&:hover': { bgcolor: 'rgba(255,255,255,.08)', color: '#fff' },
-    '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'rgba(255,255,255,.18)', color: '#fff' },
-    '&.Mui-selected::before': { content: '""', position: 'absolute', left: -12, top: 10, bottom: 10, width: 4, borderRadius: 2, bgcolor: '#fff' },
-  };
-  return (
-    <Drawer variant="permanent" className="no-print"
-      sx={{
-        width, flexShrink: 0, transition: 'width .2s ease',
-        '& .MuiDrawer-paper': {
-          width, boxSizing: 'border-box', border: 0, px: folded ? 1.25 : 1.5, py: 2, overflowX: 'hidden', transition: 'width .2s ease, padding .2s ease',
-          background: NAV_BG, color: '#fff',
-        },
-      }}>
-      <Stack direction={folded ? 'column' : 'row'} alignItems="center" spacing={1} sx={{ px: folded ? 0 : 1, mb: 2 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}><Brand light iconOnly={folded} /></Box>
-        <Tooltip title={`${folded ? t('showMenu') : t('hideMenu')} (Ctrl+B)`} placement="right">
-          <IconButton onClick={toggle} sx={{ color: ON_DARK, '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,.1)' } }}>
-            {folded ? <MenuRounded /> : <MenuOpenRounded />}
-          </IconButton>
-        </Tooltip>
-      </Stack>
-
-      {folded ? (
-        <Tooltip title={`${t('searchShort')} (Ctrl+K)`} placement="right">
-          <IconButton onClick={openSearch} sx={{ alignSelf: 'center', mb: 1.5, color: '#fff', bgcolor: 'rgba(255,255,255,.12)', '&:hover': { bgcolor: 'rgba(255,255,255,.2)' } }}><SearchRounded /></IconButton>
-        </Tooltip>
-      ) : (
-        <Button onClick={openSearch} startIcon={<SearchRounded />}
-          sx={{ justifyContent: 'flex-start', mb: 1.5, mx: 0.5, color: ON_DARK, fontWeight: 500, bgcolor: 'rgba(255,255,255,.12)', '&:hover': { bgcolor: 'rgba(255,255,255,.18)' } }}>
-          <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>{t('searchShort')}</Box>
-          <Box component="span" sx={{ fontSize: 12, px: 0.75, borderRadius: 1, bgcolor: 'rgba(255,255,255,.15)' }}>Ctrl K</Box>
-        </Button>
-      )}
-
-      <List sx={{
-        display: 'grid', gap: 0.25, overflowY: 'auto', overflowX: 'hidden', mx: -0.5, px: 1.5,
-        scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,.3) transparent',
-      }}>
-        {nav.map(n => {
-          const on = active === n.to;
-          const link = (
-            <ListItemButton key={n.to} component={RouterLink} to={n.to} selected={on}
-              sx={{ ...item, py: 0.75, justifyContent: folded ? 'center' : 'flex-start', px: folded ? 0 : 1.5 }}>
-              <ListItemIcon sx={{ minWidth: folded ? 0 : 38 }}>{n.icon}</ListItemIcon>
-              {!folded && <ListItemText primary={t(n.key)} primaryTypographyProps={{ fontWeight: on ? 700 : 500, noWrap: true }} />}
-            </ListItemButton>
-          );
-          return folded ? <Tooltip key={n.to} title={t(n.key)} placement="right">{link}</Tooltip> : link;
-        })}
-      </List>
-
-      <Box sx={{ mt: 'auto', pt: 1.5 }}>
-        <UserBox mini={folded} />
-        <Box sx={{ px: folded ? 0 : 1, display: 'flex', justifyContent: folded ? 'center' : 'flex-start' }}>
-          <LangToggle light iconOnly={folded} />
-        </Box>
-      </Box>
-    </Drawer>
-  );
-}
-
+// ---------- Shell ----------
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const nav = useNav();
@@ -237,20 +413,21 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', '@media print': { display: 'block' } }}>
-      {desktop && <SideNav nav={nav} active={active} openSearch={openSearch} />}
+      {desktop && <SideNav nav={nav} active={active} />}
 
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        {!desktop && (
+        {desktop ? <TopBar openSearch={openSearch} /> : (
           <AppBar position="sticky" color="inherit" elevation={0} className="no-print" sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,.92)', backdropFilter: 'blur(8px)' }}>
-            <Toolbar sx={{ gap: 1 }}>
+            <Toolbar sx={{ gap: 0.5 }}>
               <Box sx={{ flex: 1 }}><Brand compact /></Box>
               <IconButton onClick={openSearch}><SearchRounded /></IconButton>
-              <LangToggle />
+              <AlertsMenu />
+              <LangToggle iconOnly />
               <MoreMenu />
             </Toolbar>
           </AppBar>
         )}
-        <Box component="main" sx={{ maxWidth: 1180, mx: 'auto', px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 }, pb: { xs: 12, md: 6 }, '@media print': { p: 0, maxWidth: 'none' } }}>
+        <Box component="main" sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 3.5 }, pb: { xs: 12, md: 6 }, '@media print': { p: 0, maxWidth: 'none' } }}>
           {children}
         </Box>
       </Box>

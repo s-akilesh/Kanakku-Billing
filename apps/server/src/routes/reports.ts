@@ -135,6 +135,14 @@ export default async function reports(app: FastifyInstance) {
         amount: sum(bs, b => b.total), paid: sum(bs, b => b.paid || 0), pending: sum(bs, b => b.pending || 0), written_off: sum(bs, b => b.written_off || 0),
       })).sort((a, b) => b.amount - a.amount),
       ageing: { receivable: ageing(allocate().items), payable: ageing(allocatePayables().items) },
+      expense_by_category: all<{ category: string; amount: number }>(
+        `SELECT COALESCE(category,'other') AS category, ROUND(SUM(amount),2) AS amount FROM entries
+         WHERE type='spent' AND date BETWEEN ? AND ? GROUP BY COALESCE(category,'other') ORDER BY amount DESC`, from, to),
+      counts: {
+        bills: bills.length, purchases: purchases.length,
+        loads: get(`SELECT COUNT(*) AS n FROM loads WHERE date BETWEEN ? AND ?`, from, to).n as number,
+        buyers: new Set(bills.map(b => b.party_id)).size, farmers: new Set(purchases.map(p => p.party_id)).size,
+      },
     };
   });
 

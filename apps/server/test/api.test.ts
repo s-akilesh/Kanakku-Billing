@@ -103,6 +103,8 @@ describe('tomato load', () => {
     const r = await ok('GET', `/api/reports?from=${daysAgo(30)}`);
     assert.deepEqual(r.pl, { sales: 51800, bad_debt: 8200, purchases: 37400, expenses: 7500, interest: 400, profit: -1700 });
     assert.equal(r.items[0].margin, 51800 - 37400);
+    assert.deepEqual(r.expense_by_category, [{ category: 'transport', amount: 7500 }]);
+    assert.deepEqual(r.counts, { bills: 2, purchases: 3, loads: 1, buyers: 2, farmers: 3 });
   });
 
   test('one loan shared by two loads splits interest by amount', async () => {

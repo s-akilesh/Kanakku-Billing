@@ -127,5 +127,15 @@ export const en = {
   advancedHelp: 'Write HTML using the placeholders listed below. Values are made safe automatically and scripts never run. Click a placeholder to copy it.',
   unsaved: 'Unsaved changes', printSlip: 'Print slip', printReceipt: 'Print receipt',
   hideMenu: 'Hide menu', showMenu: 'Show menu',
+  navOverview: 'Overview', navTrading: 'Trading', navMoney: 'Money', navContacts: 'Contacts', navInsights: 'Insights', navAdmin: 'Administration',
+  notifications: 'Notifications', noNotifications: 'All caught up — nothing is late', newMenu: 'New',
+  bc_new: 'New', bc_edit: 'Edit', bc_details: 'Details',
+  alertCollect: 'Late payment to collect', alertPay: 'Farmer bill to pay', alertLoan: 'Loan repayment due',
+  welcomeName: 'Welcome, {{name}}', businessOverview: 'Business overview', moneyFlow: 'Money flow', moneyFlowHelp: 'Where the sales money went',
+  whereExpenses: 'Where expenses go', salesVsPurchases: 'Sales vs purchases', totalSales: 'total sales', totalPurchases: 'total purchases',
+  otherData: 'Other data', bestItem: 'best vegetable', last3: 'Last 3 months', last6: 'Last 6 months', quickEntry: 'Quick entry',
+  netProfitLabel: 'net profit', netLossLabel: 'net loss', totalExpenses: 'total expenses', billsMade: 'bills made', purchasesMade: 'purchase bills',
+  loadsCount: 'loads', buyersCount: 'buyers', farmersCount: 'farmers',
+  lateCount: '{{n}} late payments',
 };
 export type Dict = typeof en;

@@ -31,7 +31,8 @@ export default async function misc(app: FastifyInstance) {
       to_pay_farmers: sum(allocatePayables().items, i => i.pending),
       loans_due: owner ? sum(loans, l => l.calc.total_due) : 0, loans_open: owner ? loans.length : 0, loans_late: owner ? loans.filter(l => l.overdue || l.due_soon).length : 0,
       month_purchases: get(`SELECT COALESCE(SUM(total),0) AS s FROM purchases WHERE substr(date,1,7)=?`, month).s,
-      to_collect: sum(balances.filter(b => b > 0), b => b),
+      // Same total as the To Collect page: every unpaid item (a person's advance is not netted against what we owe them).
+      to_collect: sum(items, i => i.pending),
       to_give: sum(balances.filter(b => b < 0), b => -b),
       overdue: sum(late, i => i.pending), overdue_count: late.length,
       month_given: monthSum('given'), month_received: monthSum('received'), month_spent: monthSum('spent'),
