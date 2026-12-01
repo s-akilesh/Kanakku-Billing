@@ -106,6 +106,7 @@ function LoanFormInner({ id, initial, loads }: { id?: string; initial?: LoanDeta
   const [f, setF] = useState({
     kind: (initial?.kind || 'private') as LoanKind, principal: initial ? String(initial.principal) : '',
     interest_rate: initial ? String(initial.interest_rate) : '2', rate_period: (initial?.rate_period || 'month') as RatePeriod,
+    mode: initial?.mode || 'cash',
     date: initial?.date || today(), due_date: initial?.due_date || '', load_id: initial?.load_id ? String(initial.load_id) : sp.get('load') || '', notes: initial?.notes || '',
   });
   const [tried, setTried] = useState(false);
@@ -136,6 +137,7 @@ function LoanFormInner({ id, initial, loads }: { id?: string; initial?: LoanDeta
           <Box><FieldLabel>{t('per')}</FieldLabel><ChoiceGroup value={f.rate_period} onChange={v => setF({ ...f, rate_period: v })} wrap={false} options={RATE_PERIODS.map(x => ({ value: x, label: t('p_' + x) }))} /></Box>
         </Stack>
         {p > 0 && r > 0 && <Alert severity="info" icon={<PercentRounded />}>{t('interest')} ≈ <b>{formatMoney(perMonth)}</b> / {t('p_month')}. {t('interestHint')}</Alert>}
+        <Box><FieldLabel>{t('loanMode')}</FieldLabel><ChoiceGroup value={f.mode} onChange={v => setF({ ...f, mode: v })} options={PAY_MODES.map(m => ({ value: m, label: t(m) }))} /></Box>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField label={t('date')} type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label={t('due')} type="date" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} InputLabelProps={{ shrink: true }} />

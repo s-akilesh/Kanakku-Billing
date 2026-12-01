@@ -10,7 +10,6 @@ import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
 import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
-import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
 import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
@@ -59,8 +58,8 @@ export function Home() {
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toPayFarmers')} value={formatMoney(s.to_pay_farmers)} icon={<ShoppingBasketRounded />} color={tone.spent} to="/dues?tab=pay" /></Grid>
               <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('loansDue')} value={formatMoney(s.loans_due)}
                 hint={s.loans_late ? `${s.loans_late} ${t('dueSoon')} / ${t('late')}` : `${s.loans_open} ${t('loanOpen')}`} icon={<AccountBalanceRounded />} color="#0f5f8a" to="/loans" /></Grid>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('toGive')} value={formatMoney(s.to_give)} icon={<NorthEastRounded />} color={tone.given} to="/people" /></Grid>
-              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('activeLoads')} value={s.active_loads} icon={<LocalShippingRounded />} color={tone.load} to="/loads" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('cashInHand')} value={formatMoney(s.cash_balance)} icon={<PaymentsRounded />} color={s.cash_balance < 0 ? tone.late : tone.received} to="/books" /></Grid>
+              <Grid size={{ xs: 6, md: 4 }}><StatCard label={t('bankBalance')} value={formatMoney(s.bank_balance)} icon={<AccountBalanceRounded />} color={tone.load} to="/books" hint={`${s.active_loads} ${t('activeLoads')}`} /></Grid>
             </Grid>
 
             <SectionTitle>{t('thisMonth')}</SectionTitle>

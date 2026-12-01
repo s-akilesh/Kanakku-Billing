@@ -11,6 +11,10 @@ import CallRounded from '@mui/icons-material/CallRounded';
 import LocalShippingRounded from '@mui/icons-material/LocalShippingRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import { alpha } from '@mui/material';
+import { useSettings } from '../api';
+import { rs, waLink } from '../share';
 import { ALL_CATEGORIES, formatDate, type DueItem, type Entry, type EntryType } from '@kanakku/shared';
 import { tone } from '../theme';
 import { EmptyState, IconBadge, Money, StatusChip } from './ui';
@@ -64,6 +68,7 @@ export function EntryList({ entries }: { entries: Entry[] }) {
 
 export function DueList({ items, hideParty }: { items: DueItem[]; hideParty?: boolean }) {
   const { t, dueLabel } = useLabels();
+  const settings = useSettings();
   if (!items.length) return <EmptyState />;
   return (
     <Card>
@@ -89,6 +94,14 @@ export function DueList({ items, hideParty }: { items: DueItem[]; hideParty?: bo
               <Stack direction="row" spacing={1} alignItems="center" justifyContent="flex-end">
                 <Money value={d.pending} color={d.kind === 'purchase' ? 'spent' : 'given'} size={18} />
                 {!hideParty && d.party_phone && <Button size="small" variant="outlined" startIcon={<CallRounded />} href={`tel:${d.party_phone}`}>{t('call')}</Button>}
+                {d.kind !== 'purchase' && (() => {
+                  const href = waLink(d.party_phone, t('waReminder', {
+                    name: d.party_name || '', shop: settings.data?.business_name || '', label: dueLabel(d), amount: rs(d.pending),
+                    due: d.due_date ? t('dueOn', { d: formatDate(d.due_date) }) : '',
+                  }));
+                  return href && <Button size="small" variant="outlined" startIcon={<WhatsAppIcon />} href={href} target="_blank" rel="noreferrer"
+                    sx={{ color: '#128c4a', borderColor: alpha('#128c4a', 0.5) }}>{t('remind')}</Button>;
+                })()}
                 {d.kind === 'purchase'
                   ? <Button size="small" variant="contained" color="warning" startIcon={<NorthEastRounded />} component={RouterLink}
                       to={`/new/given?party=${d.party_id}&against=purchase:${d.id}&amount=${d.pending}&returnable=0&cat=goods`}>{t('payNow')}</Button>

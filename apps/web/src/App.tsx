@@ -10,6 +10,9 @@ import { BillForm, BillsPage, BillView } from './pages/Bills';
 import { SettingsPage } from './pages/Settings';
 import { PurchaseForm, PurchasesPage, PurchaseView } from './pages/Purchases';
 import { LoanForm, LoansPage, LoanView } from './pages/Loans';
+import { BooksPage } from './pages/Books';
+import { ReportsPage } from './pages/Reports';
+import { RatesPage } from './pages/Rates';
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -49,6 +52,9 @@ export function App() {
         <Route path="/loans/new" element={<LoanForm />} />
         <Route path="/loans/:id" element={<LoanView />} />
         <Route path="/loans/:id/edit" element={<LoanForm />} />
+        <Route path="/books" element={<BooksPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/rates" element={<RatesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

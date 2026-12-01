@@ -104,6 +104,7 @@ export interface Loan {
   date: string;
   due_date: string | null;
   load_id: number | null;
+  mode: string | null;
   notes: string | null;
   status: 'open' | 'closed';
   party_name: string;
@@ -126,6 +127,50 @@ export interface LoanCalc {
   interest_total: number;
   days: number;
 }
+
+export type Book = 'cash' | 'bank';
+export interface BookRow {
+  date: string;
+  kind: 'entry' | 'loan' | 'loan_payment';
+  id: number;
+  book: Book;
+  text: string;
+  party_name: string | null;
+  in: number;
+  out: number;
+  balance: number;
+  link: string;
+}
+export interface BookResult {
+  book: Book | 'all';
+  from: string;
+  to: string;
+  opening: number;
+  money_in: number;
+  money_out: number;
+  closing: number;
+  rows: BookRow[];
+}
+export interface CashCount { id: number; date: string; counted: number; expected: number; difference: number; note: string | null }
+
+export interface PL { sales: number; bad_debt: number; purchases: number; expenses: number; interest: number; profit: number }
+export interface ReportResult {
+  from: string;
+  to: string;
+  pl: PL;
+  months: (PL & { month: string })[];
+  items: { item: string; bought_qty: number; cost: number; avg_buy: number; sold_qty: number; sales: number; avg_sell: number; margin: number }[];
+  farmers: { party_id: number; name: string; bills: number; qty: number; amount: number; avg_rate: number; paid: number; pending: number }[];
+  buyers: { party_id: number; name: string; bills: number; qty: number; amount: number; paid: number; pending: number; written_off: number }[];
+  ageing: { receivable: AgeBuckets; payable: AgeBuckets };
+}
+export interface AgeBuckets { d0_30: number; d31_60: number; d61_90: number; d90: number; total: number }
+
+export interface Rate {
+  id: number; date: string; item: string; market: string | null; min_rate: number | null; max_rate: number | null;
+  rate: number; unit: string | null; notes: string | null;
+}
+export interface RateBoardRow { item: string; market: string | null; unit: string | null; latest: Rate; previous: Rate | null; change: number | null; history: { date: string; rate: number }[] }
 
 export interface Settlement {
   settled_at: string;
@@ -222,6 +267,8 @@ export interface Summary {
   loans_open: number;
   loans_late: number;
   month_purchases: number;
+  cash_balance: number;
+  bank_balance: number;
   recent: Entry[];
 }
 

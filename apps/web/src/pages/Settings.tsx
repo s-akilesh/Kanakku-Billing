@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
 import TagRounded from '@mui/icons-material/TagRounded';
 import BackupRounded from '@mui/icons-material/BackupRounded';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import type { Settings } from '@kanakku/shared';
+import { DEFAULT_SETTINGS, type Settings } from '@kanakku/shared';
 import { useSave, useSettings } from '../api';
 import { ChoiceGroup, IconBadge, PageHeader, QueryState, useToast } from '../components/ui';
 import { tone } from '../theme';
@@ -35,7 +36,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const save = useSave();
-  const [f, setF] = useState(initial);
+  const [f, setF] = useState({ ...DEFAULT_SETTINGS, ...initial });
   const set = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const submit = (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -62,6 +63,14 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TextField label={t('nextBillNo')} type="number" inputProps={{ min: 1 }} value={f.next_bill_no} onChange={set('next_bill_no')} />
         </Stack>
         <TextField label={t('billFooter')} value={f.bill_footer} onChange={set('bill_footer')} />
+      </Section>
+      <Section icon={<MenuBookRounded />} title={t('books')}>
+        <Typography color="text.secondary">{t('booksHelp')}</Typography>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+          <TextField label={t('booksFrom')} type="date" value={f.books_from} onChange={set('books_from')} InputLabelProps={{ shrink: true }} />
+          <TextField label={t('openingCash')} type="number" value={f.opening_cash} onChange={set('opening_cash')} InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }} />
+          <TextField label={t('openingBank')} type="number" value={f.opening_bank} onChange={set('opening_bank')} InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }} />
+        </Stack>
       </Section>
       <Box><Button type="submit" size="large" variant="contained" startIcon={<CheckRounded />} disabled={save.isPending}>{t('saveChanges')}</Button></Box>
       <Section icon={<BackupRounded />} title={t('backup')}>

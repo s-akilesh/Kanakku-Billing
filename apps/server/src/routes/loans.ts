@@ -11,7 +11,7 @@ function loanFields(body: unknown) {
   if (b.load_id != null && !exists('loads', b.load_id)) throw bad('Load not found');
   return {
     party_id: b.party_id!, kind: b.kind, principal: b.principal!, interest_rate: b.interest_rate, rate_period: b.rate_period,
-    date: b.date || today(), due_date: b.due_date, load_id: b.load_id, notes: b.notes,
+    date: b.date || today(), due_date: b.due_date, load_id: b.load_id, mode: b.mode || 'cash', notes: b.notes,
   };
 }
 const loanById = (id: number) => {

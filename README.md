@@ -19,6 +19,10 @@ All data stays on this PC in `data/` (`billing.db` + `uploads/`). Use **Settings
 - **Loans**: bank, private and partner money with monthly or yearly interest (simple interest, accrued daily; repayments pay interest first). Link a loan to a load so its interest counts as that load's cost.
 - **Load P&L and settlement**: sales − bad debt − goods cost − expenses − interest = net profit/loss, a quantity check (bought vs sold, wastage, average buy/sell rate), then settle the load with partner profit shares or a loss reason.
 - **Bad debt write-off** on a sale bill when a buyer will not pay.
+- **Cash & Bank book**: cash payments go to the Cash book, UPI / bank / cheque to the Bank book (loans and repayments included). Opening balances in Settings, daily money in/out/closing, and a **cash count** that compares the cash box with the book.
+- **Reports** for any period: P&L (with loan interest for that period), month by month, profit by vegetable, farmer and buyer summaries, and how long dues are pending. Each table downloads to Excel; the page prints or saves as PDF.
+- **WhatsApp**: send a bill, a farmer's purchase summary, or a payment reminder in one tap.
+- **Market rates**: record daily rates per vegetable and market, with change since last time and a trend line.
 
 ## Tech stack
 | Layer | Choice |

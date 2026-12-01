@@ -49,6 +49,12 @@ CREATE TABLE IF NOT EXISTS loans(
   id INTEGER PRIMARY KEY AUTOINCREMENT, loan_no TEXT, party_id INTEGER NOT NULL, kind TEXT NOT NULL,
   principal REAL NOT NULL, interest_rate REAL DEFAULT 0, rate_period TEXT DEFAULT 'month', date TEXT NOT NULL,
   due_date TEXT, load_id INTEGER, notes TEXT, status TEXT DEFAULT 'open', created_at TEXT DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS cash_counts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, counted REAL NOT NULL, note TEXT, created_at TEXT DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS rates(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, item TEXT NOT NULL, market TEXT, min_rate REAL, max_rate REAL,
+  rate REAL NOT NULL, unit TEXT, notes TEXT, created_at TEXT DEFAULT ${NOW});
+CREATE INDEX IF NOT EXISTS ix_rates_item ON rates(item, market, date);
 CREATE TABLE IF NOT EXISTS loan_payments(
   id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL, date TEXT NOT NULL, amount REAL NOT NULL,
   mode TEXT, notes TEXT, created_at TEXT DEFAULT ${NOW});
@@ -65,6 +71,7 @@ addColumn('loads', 'settled_at', 'TEXT');
 addColumn('loads', 'settlement', 'TEXT');
 // Entries created automatically for another record (e.g. advance adjusted in purchase P-3 → 'purchase:3').
 addColumn('entries', 'link', 'TEXT');
+addColumn('loans', 'mode', 'TEXT'); // how the loan money came in (cash / bank)
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) db.prepare('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)').run(k, v);
 
 type Param = string | number | null;

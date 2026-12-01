@@ -1,6 +1,7 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Attachment, Bill, DueItem, Entry, Load, LoadDetail, Loan, LoanDetail, Party, PartyDetail, Purchase, Settings, Summary,
+  Attachment, Bill, BookResult, CashCount, DueItem, Entry, Load, LoadDetail, Loan, LoanDetail, Party, PartyDetail, Purchase, Rate,
+  RateBoardRow, ReportResult, Settings, Summary,
 } from '@kanakku/shared';
 
 export const queryClient = new QueryClient({
@@ -45,6 +46,12 @@ export const useAdvances = (party: number | null) =>
   useQuery({ queryKey: ['advances', party], queryFn: () => api<DueItem[]>('/advances' + qs({ party })), enabled: !!party });
 export const useLoans = (open?: boolean) => useQuery({ queryKey: ['loans', !!open], queryFn: () => api<Loan[]>('/loans' + qs({ status: open ? 'open' : undefined })) });
 export const useLoan = (id?: string) => useQuery({ queryKey: ['loan', id], queryFn: () => api<LoanDetail>('/loans/' + id), enabled: !!id });
+export const useBook = (book: string, from: string, to: string) =>
+  useQuery({ queryKey: ['book', book, from, to], queryFn: () => api<BookResult>('/book' + qs({ book, from, to })) });
+export const useCashCounts = () => useQuery({ queryKey: ['cash-counts'], queryFn: () => api<CashCount[]>('/cash-counts') });
+export const useReport = (from: string, to: string) => useQuery({ queryKey: ['reports', from, to], queryFn: () => api<ReportResult>('/reports' + qs({ from, to })) });
+export const useRateBoard = () => useQuery({ queryKey: ['rate-board'], queryFn: () => api<RateBoardRow[]>('/rates/board') });
+export const useRates = (item?: string) => useQuery({ queryKey: ['rates', item || ''], queryFn: () => api<Rate[]>('/rates' + qs({ item })) });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') });
 export const useAttachments = (ownerType: string, ownerId?: number | null) =>
   useQuery({ queryKey: ['attachments', ownerType, ownerId], queryFn: () => api<Attachment[]>(`/attachments${qs({ owner_type: ownerType, owner_id: ownerId })}`), enabled: !!ownerId });

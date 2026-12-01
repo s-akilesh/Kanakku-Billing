@@ -12,6 +12,9 @@ export const SPENT_CATEGORIES = ['transport', 'driver', 'driver_change', 'loadin
 export const ALL_CATEGORIES = new Set<string>([...GIVEN_CATEGORIES, ...SPENT_CATEGORIES]);
 
 export const PAY_MODES = ['cash', 'upi', 'bank', 'cheque'] as const;
+/** Which book a payment mode lands in: cash goes to the cash box, everything else to the bank. */
+export const bookOf = (mode: string | null | undefined): 'cash' | 'bank' => (!mode || mode === 'cash' ? 'cash' : 'bank');
+export const MARKETS = ['Oddanchatram', 'Koyambedu', 'Mettupalayam', 'Ooty', 'Hosur', 'Bengaluru (KR Market)'];
 export const UNITS = ['kg', 'ton', 'bag', 'box', 'crate', 'nos'] as const;
 export const QUALITY_GRADES = ['A', 'B', 'C', 'Mixed'] as const;
 export const VEGETABLES = ['Onion', 'Tomato', 'Potato', 'Cabbage', 'Carrot', 'Beans', 'Brinjal', 'Drumstick', 'Banana', 'Chilli', 'Beetroot', 'Cauliflower'];
@@ -40,6 +43,10 @@ export const DEFAULT_SETTINGS = {
   next_purchase_no: '1',
   loan_prefix: 'LN-',
   next_loan_no: '1',
+  // Cash / bank book: balances on the day the books start.
+  opening_cash: '0',
+  opening_bank: '0',
+  books_from: '',
   bill_footer: 'Thank you! / நன்றி!',
 };
 export type Settings = typeof DEFAULT_SETTINGS;

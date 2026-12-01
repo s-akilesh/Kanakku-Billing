@@ -13,6 +13,8 @@ import EditRounded from '@mui/icons-material/EditRounded';
 import SouthWestRounded from '@mui/icons-material/SouthWestRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import BlockRounded from '@mui/icons-material/BlockRounded';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import { rs, waLink } from '../share';
 import UndoRounded from '@mui/icons-material/UndoRounded';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { PAY_MODES, UNITS, VEGETABLES, amountInWords, formatDate, formatMoney, round2, today, type Bill } from '@kanakku/shared';
@@ -206,6 +208,13 @@ export function BillView() {
             icon={<IconBadge color={tone.bill} size={48}><ReceiptLongRounded /></IconBadge>}
             actions={<>
               <Button variant="contained" startIcon={<PrintRounded />} onClick={() => window.print()}>{t('print')}</Button>
+              {(() => {
+                const href = waLink(b.party_phone, t('waBill', {
+                  no: b.bill_no, shop: s?.business_name || '', date: formatDate(b.date), total: rs(b.total), paid: rs(b.paid), balance: rs(b.pending),
+                }));
+                return href && <Button variant="outlined" startIcon={<WhatsAppIcon />} href={href} target="_blank" rel="noreferrer"
+                  sx={{ color: '#128c4a', borderColor: '#128c4a' }}>{t('shareBill')}</Button>;
+              })()}
               {(b.pending || 0) > 0 && <Button variant="contained" color="success" startIcon={<SouthWestRounded />} component={RouterLink}
                 to={`/new/received?party=${b.party_id}&against=bill:${b.id}&amount=${b.pending}`}>{t('collect')}</Button>}
               <Button variant="outlined" startIcon={<EditRounded />} component={RouterLink} to={`/bills/${b.id}/edit`}>{t('edit')}</Button>

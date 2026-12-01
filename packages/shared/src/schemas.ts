@@ -109,9 +109,27 @@ export const loanInput = z.object({
   date: optDate.default(null),
   due_date: optDate.default(null),
   load_id: optId.default(null),
+  mode: optStr.default(null),
   notes: optStr.default(null),
 });
 export type LoanInput = z.input<typeof loanInput>;
+
+export const cashCountInput = z.object({
+  date: optDate.default(null),
+  counted: money('Cash counted').refine(v => v != null, 'Enter the cash counted'),
+  note: optStr.default(null),
+});
+
+export const rateInput = z.object({
+  date: optDate.default(null),
+  item: optStr.refine(v => !!v, 'Enter the vegetable'),
+  market: optStr.default(null),
+  min_rate: money('Min rate').default(null),
+  max_rate: money('Max rate').default(null),
+  rate: money('Rate').refine(v => v != null && v > 0, 'Enter the rate'),
+  unit: optStr.default(null),
+  notes: optStr.default(null),
+});
 
 export const loanPaymentInput = z.object({
   amount: money('Amount').refine(v => v != null && v > 0, 'Amount must be more than 0'),

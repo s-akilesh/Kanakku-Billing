@@ -3,6 +3,9 @@ import { Menu, MenuItem } from '@mui/material';
 import MenuRounded from '@mui/icons-material/MenuRounded';
 import ShoppingBasketRounded from '@mui/icons-material/ShoppingBasketRounded';
 import AccountBalanceRounded from '@mui/icons-material/AccountBalanceRounded';
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
+import AssessmentRounded from '@mui/icons-material/AssessmentRounded';
+import ShowChartRounded from '@mui/icons-material/ShowChartRounded';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -28,6 +31,9 @@ const NAV = [
   { to: '/purchases', key: 'purchases', icon: <ShoppingBasketRounded /> },
   { to: '/bills', key: 'bills', icon: <ReceiptLongRounded /> },
   { to: '/loans', key: 'loans', icon: <AccountBalanceRounded /> },
+  { to: '/books', key: 'books', icon: <MenuBookRounded /> },
+  { to: '/reports', key: 'reports', icon: <AssessmentRounded /> },
+  { to: '/rates', key: 'rates', icon: <ShowChartRounded /> },
   { to: '/entries', key: 'entries', icon: <ListAltRounded /> },
   { to: '/settings', key: 'settings', icon: <SettingsRounded /> },
 ];

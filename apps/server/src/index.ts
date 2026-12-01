@@ -12,6 +12,7 @@ import bills from './routes/bills';
 import misc from './routes/misc';
 import purchases from './routes/purchases';
 import loans from './routes/loans';
+import reports from './routes/reports';
 
 const PORT = Number(process.env.PORT) || 4321;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -39,6 +40,7 @@ await app.register(bills);
 await app.register(misc);
 await app.register(purchases);
 await app.register(loans);
+await app.register(reports);
 
 // Built web app (production). In development Vite serves the UI and proxies /api here.
 const hasWeb = fs.existsSync(WEB_DIST);

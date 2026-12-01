@@ -12,7 +12,9 @@ import NorthEastRounded from '@mui/icons-material/NorthEastRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import CallRounded from '@mui/icons-material/CallRounded';
 import { PAY_MODES, PURCHASE_DEDUCTIONS, formatDate, formatMoney, round2, today, type Purchase } from '@kanakku/shared';
-import { useAdvances, useLoads, usePurchase, usePurchases, useSave } from '../api';
+import { useAdvances, useLoads, usePurchase, usePurchases, useSave, useSettings } from '../api';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import { rs, waLink } from '../share';
 import { ChoiceGroup, DetailRows, EmptyState, FieldLabel, IconBadge, Money, PageHeader, PersonAvatar, QueryState, SectionTitle, StatusChip, useConfirm, useToast } from '../components/ui';
 import { PartyPicker } from '../components/PartyPicker';
 import { FileBox } from '../components/FileBox';
@@ -146,6 +148,7 @@ function PurchaseFormInner({ id, initial, loads }: { id?: string; initial?: Purc
 export function PurchaseView() {
   const { id } = useParams();
   const q = usePurchase(id);
+  const settings = useSettings();
   const { t } = useLabels();
   const nav = useNavigate();
   const toast = useToast();
@@ -175,6 +178,15 @@ export function PurchaseView() {
             actions={<>
               {(p.pending || 0) > 0 && <Button variant="contained" color="warning" startIcon={<NorthEastRounded />} component={RouterLink}
                 to={`/new/given?party=${p.party_id}&against=purchase:${p.id}&amount=${p.pending}&returnable=0&cat=goods${p.load_id ? `&load=${p.load_id}` : ''}`}>{t('payFarmer')}</Button>}
+              {(() => {
+                const href = waLink(p.party_phone, t('waPurchase', {
+                  no: p.purchase_no, shop: settings.data?.business_name || '', date: formatDate(p.date),
+                  items: [...p.items.map(i => `${i.name} ${i.qty} ${i.unit} x ${rs(i.rate)} = ${rs(i.amount)}`), ...p.deductions.map(d => `- ${d.label}: ${rs(d.amount)}`)].join('\n'),
+                  total: rs(p.total), paid: rs(p.paid), balance: rs(p.pending),
+                }));
+                return href && <Button variant="outlined" startIcon={<WhatsAppIcon />} href={href} target="_blank" rel="noreferrer"
+                  sx={{ color: '#128c4a', borderColor: '#128c4a' }}>{t('whatsapp')}</Button>;
+              })()}
               <Button variant="outlined" startIcon={<EditRounded />} component={RouterLink} to={`/purchases/${p.id}/edit`}>{t('edit')}</Button>
               <Button variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={remove}>{t('delete')}</Button>
             </>} />
