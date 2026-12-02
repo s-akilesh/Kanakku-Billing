@@ -58,6 +58,20 @@ export function runIntegrity(): CheckResult[] {
     r => `${r.what} → missing lender, loan or load`));
   out.push(check('load_updates', all(`SELECT u.id, u.load_id FROM load_updates u WHERE NOT EXISTS (SELECT 1 FROM loads l WHERE l.id=u.load_id)`),
     r => `load update #${r.id} → missing load #${r.load_id}`));
+  out.push(check('load_items', all(`
+    SELECT 'goods line #' || i.id AS what FROM load_items i WHERE NOT EXISTS (SELECT 1 FROM loads l WHERE l.id=i.load_id)
+    UNION ALL SELECT 'load ' || l.load_no || ' has no goods line' FROM loads l WHERE NOT EXISTS (SELECT 1 FROM load_items i WHERE i.load_id=l.id)
+    UNION ALL SELECT 'package #' || p.id FROM load_packages p LEFT JOIN load_items i ON i.id=p.item_id WHERE i.id IS NULL OR i.load_id<>p.load_id`),
+    r => `${r.what} → not linked properly`));
+  out.push(check('package_totals', all(`
+    SELECT i.id, i.name, i.quantity, ROUND(SUM(p.weight),3) AS sum FROM load_items i JOIN load_packages p ON p.item_id=i.id
+    GROUP BY i.id HAVING ABS(COALESCE(i.quantity,0) - SUM(p.weight)) > 0.01`),
+    r => `goods line "${r.name}" says ${r.quantity} but its packages add up to ${r.sum}`));
+  out.push(check('load_charges', all(`
+    SELECT e.id, e.link FROM entries e WHERE e.link LIKE 'load:%' AND (e.load_id IS NULL OR e.link NOT LIKE 'load:' || e.load_id || ':%')
+    UNION ALL SELECT e.id, e.link FROM entries e WHERE e.link LIKE 'loadupdate:%'
+      AND NOT EXISTS (SELECT 1 FROM load_updates u WHERE 'loadupdate:' || u.id = e.link AND u.load_id = e.load_id)`),
+    r => `expense #${r.id} (${r.link}) → its load / update is missing`));
 
   const ownerTable: Record<string, string> = { entry: 'entries', load: 'loads', bill: 'bills', party: 'parties', purchase: 'purchases', loan: 'loans' };
   const att = all('SELECT id, owner_type, owner_id, stored_name, file_name FROM attachments');
@@ -98,7 +112,8 @@ export function runIntegrity(): CheckResult[] {
   out.push(check('amounts_positive', all(`
     SELECT 'entry #' || id AS what FROM entries WHERE amount <= 0
     UNION ALL SELECT 'repayment #' || id FROM loan_payments WHERE amount <= 0
-    UNION ALL SELECT 'loan ' || loan_no FROM loans WHERE principal <= 0`),
+    UNION ALL SELECT 'loan ' || loan_no FROM loans WHERE principal <= 0
+    UNION ALL SELECT 'package #' || id FROM load_packages WHERE weight <= 0`),
     r => `${r.what} has a zero or negative amount`));
   out.push(check('dates_valid', all(`
     SELECT 'entry #' || id AS what, date FROM entries WHERE date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'

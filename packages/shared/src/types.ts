@@ -47,6 +47,8 @@ export interface Entry extends PayInfo {
   against_type: 'entry' | 'bill' | 'purchase' | null;
   against_id: number | null;
   mode: string | null;
+  /** Set when the entry was made by another record, e.g. "purchase:3" or "load:5:vehicle". */
+  link?: string | null;
   notes: string | null;
   party_name?: string | null;
   party_phone?: string | null;
@@ -236,6 +238,29 @@ export interface Load {
   profit: number;
   settled_at: string | null;
   settlement: Settlement | null;
+  sent_date: string | null;
+  expected_date: string | null;
+  received_date: string | null;
+}
+
+/** One goods line in a vehicle; quantity is the sum of its packages when it has any. */
+export interface LoadItem {
+  id: number;
+  load_id: number;
+  name: string;
+  unit: string;
+  quality: string | null;
+  quality_notes: string | null;
+  quantity: number | null;
+  packages: number;
+}
+
+export interface LoadPackage {
+  id: number;
+  item_id: number;
+  seq: number;
+  name: string | null;
+  weight: number;
 }
 
 export interface LoadUpdate {
@@ -246,18 +271,22 @@ export interface LoadUpdate {
   note: string | null;
   driver_name: string | null;
   driver_phone: string | null;
+  amount: number | null;
 }
 
 export interface LoadDetail extends Load {
   collected: number;
   paid_to_farmers: number;
   expenses_by_category: Record<string, number>;
-  qty: { bought: number; sold: number; wastage: number; avg_buy: number; avg_sell: number; unit: string };
+  qty: { bought: number; sold: number; wastage: number; avg_buy: number; avg_sell: number; unit: string; loaded: number };
   entries: Entry[];
   bills: Bill[];
   purchases: Purchase[];
   loans: Loan[];
   updates: LoadUpdate[];
+  items: LoadItem[];
+  /** Vehicle rent / driver pay saved from the load form (linked expense entries). */
+  charges: { vehicle_rent: number | null; driver_pay: number | null; mode: string | null };
 }
 
 export interface DueItem extends Required<PayInfo> {

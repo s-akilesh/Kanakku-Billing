@@ -38,9 +38,28 @@ export const entryInput = z.object({
 }).refine(e => e.type === 'spent' || e.party_id != null, { message: 'Please select the person', path: ['party_id'] });
 export type EntryInput = z.input<typeof entryInput>;
 
+export const loadItemInput = z.object({
+  id: optId.default(null),
+  name: optStr,
+  unit: optStr.default(null),
+  quality: optStr.default(null),
+  quality_notes: optStr.default(null),
+  quantity: money('Quantity').default(null),
+});
+export type LoadItemInput = z.input<typeof loadItemInput>;
+
 export const loadInput = z.object({
-  goods: optStr.refine(v => !!v, 'Please enter the goods (vegetable) name'),
+  /** Goods lines in the vehicle. Older callers may send only `goods` + `quantity`. */
+  items: z.array(loadItemInput).default([]),
+  goods: optStr.default(null),
   date: optDate.default(null),
+  sent_date: optDate.default(null),
+  expected_date: optDate.default(null),
+  received_date: optDate.default(null),
+  /** Vehicle rent and driver pay: saved as expense entries linked to this load. */
+  vehicle_rent: money('Vehicle rent').default(null),
+  driver_pay: money('Driver payment').default(null),
+  charge_mode: optStr.default(null),
   quantity: money('Quantity').default(null),
   unit: optStr.default(null),
   quality: optStr.default(null),
@@ -51,8 +70,19 @@ export const loadInput = z.object({
   driver_name: optStr.default(null),
   driver_phone: optStr.default(null),
   notes: optStr.default(null),
-});
+}).transform(l => {
+  let items = l.items.filter(i => i.name);
+  if (!items.length && l.goods) items = [{ id: null, name: l.goods, unit: l.unit, quality: l.quality, quality_notes: l.quality_notes, quantity: l.quantity }];
+  return { ...l, items };
+}).refine(l => l.items.length > 0, { message: 'Please enter the goods (vegetable) name', path: ['items'] });
 export type LoadInput = z.input<typeof loadInput>;
+
+export const packageInput = z.object({
+  name: optStr.default(null),
+  weight: money('Weight').refine(v => v != null && v > 0, 'Weight must be more than 0'),
+});
+export const packagesInput = z.object({ packages: z.array(packageInput).min(1, 'Nothing to save').max(20000, 'At most 20,000 packages at a time') });
+export type PackageInput = z.input<typeof packageInput>;
 
 export const loadUpdateInput = z.object({
   status: z.preprocess(v => ((LOAD_STATUSES as readonly string[]).includes(String(v)) ? v : null), z.enum(LOAD_STATUSES).nullable()),
@@ -60,7 +90,10 @@ export const loadUpdateInput = z.object({
   note: optStr.default(null),
   driver_name: optStr.default(null),
   driver_phone: optStr.default(null),
-}).refine(u => u.status || u.note || u.driver_name, 'Nothing to save');
+  /** Pay for the new driver: saved as a "driver change" expense for the load. */
+  amount: money('Amount').default(null),
+  mode: optStr.default(null),
+}).refine(u => u.status || u.note || u.driver_name || u.amount, 'Nothing to save');
 export type LoadUpdateInput = z.input<typeof loadUpdateInput>;
 
 export const billItemInput = z.object({

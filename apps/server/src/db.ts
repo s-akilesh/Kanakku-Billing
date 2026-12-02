@@ -88,6 +88,26 @@ addColumn('loads', 'settlement', 'TEXT');
 // Entries created automatically for another record (e.g. advance adjusted in purchase P-3 → 'purchase:3').
 addColumn('entries', 'link', 'TEXT');
 addColumn('loans', 'mode', 'TEXT'); // how the loan money came in (cash / bank)
+// One vehicle can carry several goods; each goods line may be weighed package by package.
+db.exec(`
+CREATE TABLE IF NOT EXISTS load_items(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, load_id INTEGER NOT NULL, name TEXT NOT NULL, unit TEXT DEFAULT 'kg',
+  quality TEXT, quality_notes TEXT, quantity REAL, sort INTEGER DEFAULT 0, created_at TEXT DEFAULT ${NOW});
+CREATE INDEX IF NOT EXISTS ix_load_items_load ON load_items(load_id);
+CREATE TABLE IF NOT EXISTS load_packages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, load_id INTEGER NOT NULL, item_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+  name TEXT, weight REAL NOT NULL, created_at TEXT DEFAULT ${NOW});
+CREATE INDEX IF NOT EXISTS ix_load_packages_item ON load_packages(item_id, seq);
+CREATE INDEX IF NOT EXISTS ix_load_packages_load ON load_packages(load_id);
+`);
+addColumn('loads', 'sent_date', 'TEXT');
+addColumn('loads', 'expected_date', 'TEXT');
+addColumn('loads', 'received_date', 'TEXT');
+addColumn('load_updates', 'amount', 'REAL');
+// Older loads had one goods name on the load itself: give each a goods line once.
+db.exec(`INSERT INTO load_items(load_id, name, unit, quality, quality_notes, quantity)
+  SELECT id, goods, COALESCE(unit,'kg'), quality, quality_notes, quantity FROM loads
+  WHERE goods IS NOT NULL AND id NOT IN (SELECT load_id FROM load_items)`);
 // Older loans linked to a single load: copy that link into loan_loads once.
 db.exec(`INSERT OR IGNORE INTO loan_loads(loan_id, load_id, amount)
   SELECT id, load_id, principal FROM loans WHERE load_id IS NOT NULL AND id NOT IN (SELECT loan_id FROM loan_loads)`);

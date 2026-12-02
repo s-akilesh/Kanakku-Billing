@@ -82,7 +82,7 @@ describe('tomato load', () => {
     assert.equal(l.written_off, 8200);
     assert.equal(l.interest, 400);
     assert.equal(l.profit, -1700);
-    assert.deepEqual({ ...l.qty, unit: undefined }, { bought: 2000, sold: 1900, wastage: 100, avg_buy: 18.7, avg_sell: 27.26, unit: undefined });
+    assert.deepEqual({ ...l.qty, unit: undefined }, { bought: 2000, sold: 1900, wastage: 100, avg_buy: 18.7, avg_sell: 27.26, unit: undefined, loaded: 2000 });
     assert.equal(l.paid_to_farmers, 21400);
   });
 

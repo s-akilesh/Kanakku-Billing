@@ -230,6 +230,78 @@ describe('whole application', () => {
     await crossCheck('delete load');
   });
 
+  test('mixed load: several goods, weighed packages, vehicle and driver charges', async () => {
+    const t0 = daysAgo(3), t1 = daysAgo(1);
+    const L = (await ok('POST', '/api/loads', {
+      sent_date: t0, expected_date: t1, vehicle_no: 'tn10 x 1', driver_name: 'Ravi', vehicle_rent: 6000, driver_pay: 1500, charge_mode: 'cash',
+      items: [{ name: 'Onion', unit: 'kg', quality: 'A' }, { name: 'Tomato', unit: 'kg', quantity: 500 }, { name: 'Brinjal', unit: 'kg' }],
+    }, staff)).id;
+    let l = await ok('GET', `/api/loads/${L}`);
+    assert.equal(l.goods, 'Onion, Tomato, Brinjal');
+    assert.equal(l.vehicle_no, 'TN10 X 1');
+    assert.deepEqual([l.sent_date, l.expected_date], [t0, t1]);
+    assert.deepEqual(l.charges, { vehicle_rent: 6000, driver_pay: 1500, mode: 'cash' });
+    assert.equal(l.expenses, 7500, 'vehicle rent + driver pay counted as load expenses');
+    const [onion, tomato, brinjal] = l.items;
+
+    // 5,000 onion packages in one go, plus a few typed one by one.
+    const many = Array.from({ length: 5000 }, (_, i) => ({ name: `ON-${i + 1}`, weight: 10 + (i % 5) / 10 }));
+    let r = await ok('POST', `/api/load-items/${onion.id}/packages`, { packages: many }, staff);
+    assert.equal(r.total, 5000);
+    r = await ok('POST', `/api/load-items/${brinjal.id}/packages`, { packages: [{ name: 'Bag A', weight: 10.3 }, { weight: 12.1 }] }, staff);
+    assert.equal(r.total_weight, 22.4);
+    const page = await ok('GET', `/api/load-items/${brinjal.id}/packages`);
+    assert.deepEqual(page.rows.map((p: Any) => p.name), ['Brinjal 2', 'Bag A'], 'newest first, default name for blanks');
+    await refused('POST', `/api/load-items/${brinjal.id}/packages`, { packages: [{ name: 'x', weight: 0 }] });
+    await ok('PUT', `/api/load-packages/${page.rows[0].id}`, { name: 'Bag B', weight: 12 }, staff);
+    await refused('DELETE', `/api/load-packages/${page.rows[1].id}`, undefined, staff, 403);
+    await ok('DELETE', `/api/load-packages/${page.rows[1].id}`);
+
+    l = await ok('GET', `/api/loads/${L}`);
+    const onionKg = Math.round(sum(many.map(p => p.weight)) * 1000) / 1000;
+    assert.equal(l.items[0].quantity, onionKg);
+    assert.equal(l.items[0].packages, 5000);
+    assert.equal(l.items[2].quantity, 12);
+    assert.equal(l.quantity, Math.round((onionKg + 500 + 12) * 100) / 100, 'load total = all goods lines');
+    assert.equal((await ok('GET', `/api/load-items/${onion.id}/packages?q=ON-4999`)).matches, 1);
+    assert.equal((await ok('GET', `/api/loads/${L}/packages`)).length, 5001);
+
+    // Driver change with pay, then delivered sets the received date.
+    const u = (await ok('POST', `/api/loads/${L}/updates`, { status: 'onway', driver_name: 'Selvam', amount: 800, mode: 'upi' }, staff)).id;
+    await ok('POST', `/api/loads/${L}/updates`, { status: 'delivered', date: t1 }, staff);
+    l = await ok('GET', `/api/loads/${L}`);
+    assert.equal(l.expenses, 8300);
+    assert.equal(l.received_date, t1);
+    assert.equal(l.expenses_by_category.driver_change, 800);
+
+    // Edit: rename a line, drop Tomato, change rent, remove driver pay.
+    await ok('PUT', `/api/loads/${L}`, {
+      vehicle_rent: 6500, driver_pay: '', charge_mode: 'bank', sent_date: t0,
+      items: [{ id: onion.id, name: 'Big Onion', unit: 'kg' }, { id: brinjal.id, name: 'Brinjal', unit: 'kg' }],
+    });
+    l = await ok('GET', `/api/loads/${L}`);
+    assert.equal(l.goods, 'Big Onion, Brinjal');
+    assert.equal(l.items[0].packages, 5000, 'packages kept when the line is renamed');
+    assert.ok(!l.items.some((i: Any) => i.id === tomato.id));
+    assert.deepEqual(l.charges, { vehicle_rent: 6500, driver_pay: null, mode: 'bank' });
+    assert.equal(l.expenses, 7300);
+    await refused('PUT', `/api/loads/${L}`, { items: [] });
+    await clean('mixed load');
+    await crossCheck('mixed load');
+
+    // Removing the driver-change update removes its expense; clearing the load leaves nothing behind.
+    await ok('DELETE', `/api/load-updates/${u}`);
+    assert.equal((await ok('GET', `/api/loads/${L}`)).expenses, 6500);
+    await refused('DELETE', `/api/loads/${L}`);
+    await ok('PUT', `/api/loads/${L}`, { vehicle_rent: '', driver_pay: '', items: [{ id: onion.id, name: 'Big Onion' }] });
+    await ok('DELETE', `/api/load-items/${onion.id}/packages`);
+    assert.equal((await ok('GET', `/api/loads/${L}`)).items[0].quantity, null, 'weight cleared with its packages');
+    await ok('DELETE', `/api/loads/${L}`);
+    const left = dbModule.db.prepare('SELECT (SELECT COUNT(*) FROM load_items WHERE load_id=?) + (SELECT COUNT(*) FROM load_packages WHERE load_id=?) AS n').get(L, L) as { n: number };
+    assert.equal(left.n, 0);
+    await clean('mixed load deleted');
+  });
+
   test('settle with partner shares, reopen, settle again', async () => {
     const before = await ok('GET', `/api/loads/${id.L1}`);
     await refused('POST', `/api/loads/${id.L1}/settle`, { shares: [{ name: 'A', percent: 70 }, { name: 'B', percent: 40 }] });
