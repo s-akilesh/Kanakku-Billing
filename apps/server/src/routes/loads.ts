@@ -54,7 +54,7 @@ function saveCharges(loadId: number, f: LoadFields, body: Record<string, unknown
 }
 
 const loadFields = (f: LoadFields) => ({
-  date: f.date || today(), sent_date: f.sent_date, expected_date: f.expected_date, received_date: f.received_date,
+  date: f.date || today(), loaded_time: f.loaded_time, sent_date: f.sent_date, sent_time: f.sent_time, expected_date: f.expected_date, received_date: f.received_date,
   from_place: f.from_place, to_place: f.to_place, vehicle_no: f.vehicle_no, driver_name: f.driver_name, driver_phone: f.driver_phone, notes: f.notes,
 });
 

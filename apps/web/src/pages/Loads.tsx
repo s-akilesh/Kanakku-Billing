@@ -40,6 +40,13 @@ import { FormCard, SaveBar } from './Entries';
 import { tone } from '../theme';
 
 const stepIndex = (s: LoadStatus) => LOAD_STATUSES.indexOf(s);
+const nowTime = () => new Date().toTimeString().slice(0, 5);
+/** "02 Dec 2026, 6:30 PM" */
+const whenText = (d: string, time?: string | null) => {
+  if (!time) return formatDate(d);
+  const [h, m] = time.split(':').map(Number);
+  return `${formatDate(d)}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
 /** " · 1,200 kg" for a single-vegetable load; mixed loads show each weight in the goods list instead. */
 const loadQty = (l: Pick<Load, 'goods' | 'quantity' | 'unit'>) =>
   l.quantity && !l.goods?.includes(',') ? ` · ${fmtQty(l.quantity)} ${l.unit || ''}` : '';
@@ -148,7 +155,7 @@ function LoadFormInner({ id, initial }: { id?: string; initial?: LoadDetail }) {
   const [f, setF] = useState({
     from_place: s(initial?.from_place), to_place: s(initial?.to_place),
     vehicle_no: s(initial?.vehicle_no), driver_name: s(initial?.driver_name), driver_phone: s(initial?.driver_phone),
-    date: initial?.date || today(), sent_date: s(initial?.sent_date), expected_date: s(initial?.expected_date), received_date: s(initial?.received_date),
+    date: initial?.date || today(), loaded_time: id ? s(initial?.loaded_time) : nowTime(), sent_date: s(initial?.sent_date), sent_time: s(initial?.sent_time), expected_date: s(initial?.expected_date), received_date: s(initial?.received_date),
     vehicle_rent: s(initial?.charges.vehicle_rent), driver_pay: s(initial?.charges.driver_pay), charge_mode: initial?.charges.mode || 'cash',
     notes: s(initial?.notes),
   });
@@ -168,8 +175,8 @@ function LoadFormInner({ id, initial }: { id?: string; initial?: LoadDetail }) {
       onError: e => toast(e.message, 'error'),
     });
   };
-  const dateField = (k: 'date' | 'sent_date' | 'expected_date' | 'received_date', label: string) => (
-    <TextField label={label} type="date" value={f[k]} onChange={set(k)} InputLabelProps={{ shrink: true }} />
+  const dateField = (k: 'date' | 'sent_date' | 'expected_date' | 'received_date' | 'loaded_time' | 'sent_time', label: string) => (
+    <TextField label={label} type={k.endsWith('_time') ? 'time' : 'date'} value={f[k]} onChange={set(k)} InputLabelProps={{ shrink: true }} />
   );
   return (
     <Box component="form" onSubmit={submit} sx={{ maxWidth: 900 }}>
@@ -182,17 +189,17 @@ function LoadFormInner({ id, initial }: { id?: string; initial?: LoadDetail }) {
             <Stack direction="row" spacing={1.5} alignItems="flex-start">
               <IconBadge color={tone.load} size={36}><Typography fontWeight={800} fontSize={14}>{i + 1}</Typography></IconBadge>
               <Box sx={{ flex: 1, display: 'grid', gap: 1.75 }}>
-                <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: '1fr 96px', sm: '2fr 1.3fr 110px' } }}>
-                  <Autocomplete freeSolo options={VEGETABLES} value={l.name} onInputChange={(_e, v) => setLine(i, { name: v })} sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
+                <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr' } }}>
+                  <Autocomplete freeSolo options={VEGETABLES} value={l.name} onInputChange={(_e, v) => setLine(i, { name: v })}
                     renderInput={p => <TextField {...p} label={t('goods')} required={i === 0} />} />
                   <TextField label={t('quantity')} type="number" value={l.packages ? '' : l.quantity} disabled={!!l.packages}
                     placeholder={l.packages ? fmtQty(Number(l.quantity)) : ''} onChange={e => setLine(i, { quantity: e.target.value })}
                     helperText={l.packages ? t('fromPackages', { n: l.packages.toLocaleString('en-IN'), w: fmtQty(Number(l.quantity)) }) : t('orWeighPackages')}
-                    inputProps={{ min: 0, step: '0.01', inputMode: 'decimal' }} />
-                  <TextField select label={t('unit')} value={l.unit} onChange={e => setLine(i, { unit: e.target.value })} SelectProps={{ native: true }}>
-                    {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
-                  </TextField>
+                    inputProps={{ min: 0, step: '0.01', inputMode: 'decimal' }}
+                    InputProps={{ endAdornment: <InputAdornment position="end">{l.unit}</InputAdornment> }} />
                 </Box>
+                <Box><FieldLabel>{t('unit')}</FieldLabel>
+                  <ChoiceGroup value={l.unit} onChange={v => setLine(i, { unit: v })} options={UNITS.map(u => ({ value: u, label: u }))} /></Box>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
                   <ChoiceGroup value={l.quality} onChange={v => setLine(i, { quality: v === l.quality ? '' : v })} wrap={false}
                     options={QUALITY_GRADES.map(g => ({ value: g, label: g, icon: g === 'A' ? <VerifiedRounded fontSize="small" /> : undefined }))} />
@@ -212,9 +219,11 @@ function LoadFormInner({ id, initial }: { id?: string; initial?: LoadDetail }) {
           <TextField label={t('from')} value={f.from_place} onChange={set('from_place')} fullWidth />
           <TextField label={t('to')} value={f.to_place} onChange={set('to_place')} fullWidth />
         </Stack>
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: `repeat(${id ? 4 : 3}, 1fr)` } }}>
-          {dateField('date', t('loadDate'))}
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+          {dateField('date', t('loadedDate'))}
+          {dateField('loaded_time', t('loadedTime'))}
           {dateField('sent_date', t('sentDate'))}
+          {dateField('sent_time', t('sentTime'))}
           {dateField('expected_date', t('expectedDate'))}
           {id && dateField('received_date', t('receivedDate'))}
         </Box>
@@ -414,7 +423,8 @@ export function LoadView() {
               <Card><CardContent>
                 <DetailRows rows={[
                   [t('route'), <RouteText l={l} />],
-                  ...(l.sent_date ? [[t('sentDate'), formatDate(l.sent_date)] as [string, string]] : []),
+                  [t('loadedDate'), whenText(l.date, l.loaded_time)],
+                  ...(l.sent_date ? [[t('sentDate'), whenText(l.sent_date, l.sent_time)] as [string, string]] : []),
                   ...(l.expected_date ? [[t('expectedDate'), <Stack direction="row" spacing={1} alignItems="center"><span>{formatDate(l.expected_date)}</span>
                     {arrivingLate(l) && <Typography component="span" variant="caption" sx={{ px: 1, py: 0.25, borderRadius: 4, bgcolor: '#fdecea', color: tone.late, fontWeight: 700 }}>{t('late')}</Typography>}</Stack>] as [string, React.ReactNode]] : []),
                   ...(l.received_date ? [[t('receivedDate'), formatDate(l.received_date)] as [string, string]] : []),

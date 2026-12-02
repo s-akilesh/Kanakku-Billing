@@ -7,6 +7,7 @@ import {
 const blank = (v: unknown) => v == null || String(v).trim() === '';
 export const optStr = z.preprocess(v => (blank(v) ? null : String(v).trim()), z.string().nullable());
 export const optDate = z.preprocess(v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null), z.string().nullable());
+export const optTime = z.preprocess(v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v ?? '').slice(0, 5)) ? String(v).slice(0, 5) : null), z.string().nullable());
 export const optId = z.preprocess(v => (blank(v) || !Number.isInteger(Number(v)) ? null : Number(v)), z.number().int().nullable());
 const money = (label: string) =>
   z.preprocess(v => (blank(v) ? null : Number(v)), z.number({ invalid_type_error: `${label} is not a valid number` })
@@ -53,7 +54,9 @@ export const loadInput = z.object({
   items: z.array(loadItemInput).default([]),
   goods: optStr.default(null),
   date: optDate.default(null),
+  loaded_time: optTime.default(null),
   sent_date: optDate.default(null),
+  sent_time: optTime.default(null),
   expected_date: optDate.default(null),
   received_date: optDate.default(null),
   /** Vehicle rent and driver pay: saved as expense entries linked to this load. */

@@ -165,5 +165,6 @@ export const en = {
   pasteFound: '{{n}} packages found · {{w}} {{u}} in total', pasteSkipped: '{{n}} lines skipped (no weight found)',
   savePackages: 'Save {{n}} packages', packagesSaved: '{{n}} packages saved', searchPackages: 'Search package name or number',
   notSavedYet: '{{n}} not saved yet', clearAll: 'Delete all', clearPackagesConfirm: 'Delete all {{n}} packages of this vegetable? This cannot be undone.',
+  loadedDate: 'Loaded date', loadedTime: 'Loaded time', sentTime: 'Sent time',
 };
 export type Dict = typeof en;

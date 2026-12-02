@@ -101,6 +101,8 @@ CREATE INDEX IF NOT EXISTS ix_load_packages_item ON load_packages(item_id, seq);
 CREATE INDEX IF NOT EXISTS ix_load_packages_load ON load_packages(load_id);
 `);
 addColumn('loads', 'sent_date', 'TEXT');
+addColumn('loads', 'loaded_time', 'TEXT');
+addColumn('loads', 'sent_time', 'TEXT');
 addColumn('loads', 'expected_date', 'TEXT');
 addColumn('loads', 'received_date', 'TEXT');
 addColumn('load_updates', 'amount', 'REAL');

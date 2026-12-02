@@ -233,13 +233,13 @@ describe('whole application', () => {
   test('mixed load: several goods, weighed packages, vehicle and driver charges', async () => {
     const t0 = daysAgo(3), t1 = daysAgo(1);
     const L = (await ok('POST', '/api/loads', {
-      sent_date: t0, expected_date: t1, vehicle_no: 'tn10 x 1', driver_name: 'Ravi', vehicle_rent: 6000, driver_pay: 1500, charge_mode: 'cash',
+      loaded_time: '09:30', sent_time: '18:45', sent_date: t0, expected_date: t1, vehicle_no: 'tn10 x 1', driver_name: 'Ravi', vehicle_rent: 6000, driver_pay: 1500, charge_mode: 'cash',
       items: [{ name: 'Onion', unit: 'kg', quality: 'A' }, { name: 'Tomato', unit: 'kg', quantity: 500 }, { name: 'Brinjal', unit: 'kg' }],
     }, staff)).id;
     let l = await ok('GET', `/api/loads/${L}`);
     assert.equal(l.goods, 'Onion, Tomato, Brinjal');
     assert.equal(l.vehicle_no, 'TN10 X 1');
-    assert.deepEqual([l.sent_date, l.expected_date], [t0, t1]);
+    assert.deepEqual([l.sent_date, l.expected_date, l.loaded_time, l.sent_time], [t0, t1, '09:30', '18:45']);
     assert.deepEqual(l.charges, { vehicle_rent: 6000, driver_pay: 1500, mode: 'cash' });
     assert.equal(l.expenses, 7500, 'vehicle rent + driver pay counted as load expenses');
     const [onion, tomato, brinjal] = l.items;
@@ -276,11 +276,12 @@ describe('whole application', () => {
 
     // Edit: rename a line, drop Tomato, change rent, remove driver pay.
     await ok('PUT', `/api/loads/${L}`, {
-      vehicle_rent: 6500, driver_pay: '', charge_mode: 'bank', sent_date: t0,
+      vehicle_rent: 6500, driver_pay: '', charge_mode: 'bank', sent_date: t0, sent_time: '25:99',
       items: [{ id: onion.id, name: 'Big Onion', unit: 'kg' }, { id: brinjal.id, name: 'Brinjal', unit: 'kg' }],
     });
     l = await ok('GET', `/api/loads/${L}`);
     assert.equal(l.goods, 'Big Onion, Brinjal');
+    assert.equal(l.sent_time, null, 'an impossible time is not saved');
     assert.equal(l.items[0].packages, 5000, 'packages kept when the line is renamed');
     assert.ok(!l.items.some((i: Any) => i.id === tomato.id));
     assert.deepEqual(l.charges, { vehicle_rent: 6500, driver_pay: null, mode: 'bank' });

@@ -163,4 +163,5 @@ export const ta: Dict = {
   pasteFound: '{{n}} பொட்டலங்கள் · மொத்தம் {{w}} {{u}}', pasteSkipped: '{{n}} வரிகள் விடப்பட்டன (எடை இல்லை)',
   savePackages: '{{n}} பொட்டலங்களை சேமி', packagesSaved: '{{n}} பொட்டலங்கள் சேமிக்கப்பட்டன', searchPackages: 'பொட்டல பெயர் அல்லது எண் தேடு',
   notSavedYet: '{{n}} இன்னும் சேமிக்கவில்லை', clearAll: 'அனைத்தும் நீக்கு', clearPackagesConfirm: 'இந்த காய்கறியின் {{n}} பொட்டலங்களையும் நீக்கவா? திரும்ப பெற முடியாது.',
+  loadedDate: 'ஏற்றிய தேதி', loadedTime: 'ஏற்றிய நேரம்', sentTime: 'அனுப்பிய நேரம்',
 };

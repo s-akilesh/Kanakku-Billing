@@ -239,6 +239,9 @@ export interface Load {
   settled_at: string | null;
   settlement: Settlement | null;
   sent_date: string | null;
+  /** "HH:MM" (24-hour) */
+  loaded_time: string | null;
+  sent_time: string | null;
   expected_date: string | null;
   received_date: string | null;
 }
